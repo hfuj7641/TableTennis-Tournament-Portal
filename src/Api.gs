@@ -34,9 +34,10 @@ function apiGetParticipants(tid) {
   const cache = CacheService.getScriptCache();
   const cached = cacheGet_(key);
   if (cached) return cached;
+  const gen = currentGen_();
   const list = readPlayers_().map(function (p) { return { name: p.name, team: p.team, withdrawn: !!p.withdrawn }; });
   const json = JSON.stringify({ players: list, generatedAt: Utilities.formatDate(new Date(), 'Asia/Tokyo', 'HH:mm:ss') });
-  try { cache.put(key, cacheWrap_(json), CACHE_TTL); } catch (err) { /* 大きすぎる場合はキャッシュしない */ }
+  try { if (currentGen_() === gen) cache.put(key, cacheWrap_(json), CACHE_TTL); } catch (err) { /* 大きすぎる場合はキャッシュしない */ }
   return json;
 }
 

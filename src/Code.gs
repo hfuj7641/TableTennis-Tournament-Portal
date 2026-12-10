@@ -18,7 +18,7 @@ const STATUS = {
 };
 
 /** 画面の下に表示するバージョン（デプロイが更新されているかの確認用） */
-const APP_VERSION = '4.12（権限の承認のやり直しを修正）';
+const APP_VERSION = '4.13（同時入力の安全性の強化）';
 
 /** 1試合で記録できる最大セット数（7セットマッチまで対応） */
 const MAX_SETS = 7;
@@ -168,8 +168,9 @@ function menuCreateLeagues() {
 }
 
 function menuExportStandings() {
+  const gen = currentGen_();
   const snap = buildSnapshot_();
-  putSnapshotCache_(snap);
+  putSnapshotCache_(snap, gen);
   writeStandingsSheet_(snap);
   SpreadsheetApp.getUi().alert('「順位」シートを更新しました。');
 }

@@ -722,12 +722,20 @@ function createBrackets_(settings, force, planId) {
 
 /** 台の数を変えたときなどに割り当てをやり直す */
 function reassignTables_(settings) {
-  const ms = readTMatches_();
-  if (!ms.length) return;
-  syncThirdPlace_(ms, settings.thirdPlace); // 3位決定戦の有無を変えた場合（作成済みのトーナメントにも追加できる）
-  applyWithdrawals_(ms, withdrawnSet_());
-  assignTables_(ms, settings.tableCount);
-  writeTMatches_(ms);
+  // 選手の結果の保存と同時に動いても、保存した結果を古い内容で上書きしないようにロックの中で読み書きする
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('ただいま混み合っています。少し待ってからもう一度保存してください。');
+  try {
+    const ms = readTMatches_();
+    if (!ms.length) return;
+    syncThirdPlace_(ms, settings.thirdPlace); // 3位決定戦の有無を変えた場合（作成済みのトーナメントにも追加できる）
+    applyWithdrawals_(ms, withdrawnSet_());
+    assignTables_(ms, settings.tableCount);
+    writeTMatches_(ms);
+    bumpGen_();
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /* ------------------------------------------------------------------ */

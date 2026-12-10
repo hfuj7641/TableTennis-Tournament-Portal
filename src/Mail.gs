@@ -183,7 +183,7 @@ function adminSendMail(tid, pw, req) {
     const rows = out.map(function (r) {
       return [now, logText_(subj), logText_(r.names), logText_(r.to), r.ok ? '送信済み' : '失敗: ' + r.error, cfg.relayUrl ? '送信中継' : '直接', cfg.from, req.test ? 'テスト' : ''];
     });
-    sh.getRange(sh.getLastRow() + 1, 1, rows.length, MAIL_LOG_HEADERS.length).setValues(rows);
+    rows.forEach(function (r) { sh.appendRow(r); }); // 同時に送っても行が重ならないように1行ずつ追記
   } catch (err) {
     console.warn('mail log failed: ' + err);
   }

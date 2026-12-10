@@ -86,9 +86,8 @@ function writeLog_(entries, meta) {
       ];
     });
     const sh = logSheet_();
-    const start = sh.getLastRow() + 1;
-    if (sh.getMaxRows() < start + rows.length - 1) sh.insertRowsAfter(sh.getMaxRows(), rows.length + 100);
-    sh.getRange(start, 1, rows.length, LOG_HEADERS.length).setValues(rows);
+    // appendRow は同時に呼ばれても別々の行に追記される（「最終行 + 1」に書く方式だと同じ行に重なることがある）
+    rows.forEach(function (r) { sh.appendRow(r); });
   } catch (err) {
     console.warn('update log failed: ' + err);
   }

@@ -969,12 +969,36 @@
     });
   }
 
+  // サーバーが混み合っている（ロック待ちタイムアウト）場合は自動で再試行する
+  function isBusyError(e) {
+    var msg = (e && (e.message || e)) + '';
+    return msg.indexOf('混み合って') >= 0;
+  }
+  function callWithRetry(fn, args, tries) {
+    tries = tries || 0;
+    return call.apply(null, [fn].concat(args)).then(function (res) {
+      if (res && res.ok === false && isBusyError(res.error || res.message) && tries < 3) {
+        return retryLater();
+      }
+      return res;
+    }, function (e) {
+      if (isBusyError(e) && tries < 3) return retryLater();
+      throw e;
+    });
+    function retryLater() {
+      var wait = 2000 * Math.pow(1.5, tries) + Math.floor(Math.random() * 1000);
+      return new Promise(function (r) { setTimeout(r, wait); }).then(function () {
+        return callWithRetry(fn, args, tries + 1);
+      });
+    }
+  }
+
   function submit(ctx, m, payload, force) {
     payload.code = S.entryCode;
     payload.meta = clientMeta();
     payload.force = !!force;
     busy(true);
-    call(ctx.api, S.tid, payload).then(function (res) {
+    callWithRetry(ctx.api, [S.tid, payload]).then(function (res) {
       busy(false);
       if (res.conflict) {
         var c = res.current;
@@ -2405,7 +2429,7 @@
     }).then(function (ok) {
       if (!ok) return;
       busy(true);
-      call('apiStartTMatches', S.tid, ids, S.entryCode, clientMeta()).then(function (res) {
+      callWithRetry('apiStartTMatches', [S.tid, ids, S.entryCode, clientMeta()]).then(function (res) {
         busy(false);
         S.tour = decorateTour(res.tour);
         S.tsel = {};

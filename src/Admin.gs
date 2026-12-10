@@ -220,8 +220,9 @@ function adminSaveRules(tid, pw, text) {
 function adminExportStandings(tid, pw) {
   useTournament_(tid);
   checkAdmin_(pw);
+  const gen = currentGen_();
   const snap = buildSnapshot_();
-  putSnapshotCache_(snap);
+  putSnapshotCache_(snap, gen);
   writeStandingsSheet_(snap);
   return JSON.stringify({ ok: true });
 }

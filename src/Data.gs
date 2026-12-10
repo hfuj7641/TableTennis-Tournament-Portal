@@ -115,7 +115,29 @@ function cacheGet_(key) {
   return v.indexOf(head) === 0 ? v.slice(head.length) : null;
 }
 
-function putSnapshotCache_(snap) {
+/**
+ * 書き込みの世代（結果の保存などでシートを書き換えるたびに変わる値）。
+ * キャッシュが無いときに表示データを作り直す処理（ロックの外）は、作り始めた時点の世代を覚えておき、
+ * 作り終えたときに世代が変わっていたら（＝途中で誰かが保存した）、古いデータをキャッシュに入れない。
+ */
+const CACHE_KEY_GEN = 'wgen_v1';
+
+function currentGen_() {
+  return CacheService.getScriptCache().get(ck_(CACHE_KEY_GEN)) || '';
+}
+
+function bumpGen_() {
+  CacheService.getScriptCache().put(ck_(CACHE_KEY_GEN), Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600);
+}
+
+/**
+ * 表示データをキャッシュに入れる。
+ *   readerGen を渡さない … 書き込み側（ロック中にシートを書き換えた直後）。世代を進めてから入れる
+ *   readerGen を渡す     … 読み込み側。作っている間に世代が変わっていたら入れない
+ */
+function putSnapshotCache_(snap, readerGen) {
+  if (readerGen === undefined) bumpGen_();
+  else if (currentGen_() !== readerGen) return; // 作っている間に誰かが保存した → 古いので入れない
   const cache = CacheService.getScriptCache();
   const items = {};
   items[ck_(CACHE_KEY_BOOT)] = cacheWrap_(JSON.stringify(snap.boot));
@@ -135,6 +157,7 @@ function clearCache_() {
   const keys = [ck_(CACHE_KEY_BOOT), ck_(CACHE_KEY_TOUR), ck_('participants_v1')];
   for (let i = 1; i <= MAX_LEAGUES_CACHE; i++) keys.push(ck_(CACHE_KEY_LEAGUE + i));
   CacheService.getScriptCache().removeAll(keys);
+  bumpGen_(); // 作り直し中の古いデータが入らないように
 }
 
 /** boot データ（JSON 文字列） */
@@ -170,8 +193,9 @@ function buildFreshSnapshot_() {
 function getBootJson_() {
   const cached = cacheGet_(ck_(CACHE_KEY_BOOT));
   if (cached) return cached;
+  const gen = currentGen_();
   const snap = buildFreshSnapshot_();
-  putSnapshotCache_(snap);
+  putSnapshotCache_(snap, gen);
   return JSON.stringify(snap.boot);
 }
 
@@ -179,8 +203,9 @@ function getBootJson_() {
 function getTourJson_() {
   const cached = cacheGet_(ck_(CACHE_KEY_TOUR));
   if (cached) return cached;
+  const gen = currentGen_();
   const snap = buildFreshSnapshot_();
-  putSnapshotCache_(snap);
+  putSnapshotCache_(snap, gen);
   return JSON.stringify(snap.tour);
 }
 
@@ -189,8 +214,9 @@ function getLeagueJson_(no) {
   no = Number(no);
   const cached = cacheGet_(ck_(CACHE_KEY_LEAGUE + no));
   if (cached) return cached;
+  const gen = currentGen_();
   const snap = buildFreshSnapshot_();
-  putSnapshotCache_(snap);
+  putSnapshotCache_(snap, gen);
   if (!snap.leagues[no]) throw new Error('リーグ ' + no + ' は存在しません。');
   return JSON.stringify(snap.leagues[no]);
 }
