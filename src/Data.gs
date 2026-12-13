@@ -53,6 +53,7 @@ function buildSnapshot_(opt) {
     L.bestOf = L.matches.length ? L.matches[0].bestOf : settings.leagueSets;
     L.need = setsToWin_(L.bestOf);
     L.advanceCount = settings.advanceCount;
+    L.locked = !!settings.lockLeague; // 編集不可（結果の締め切り）
     L.noDeuce = !!settings.leagueNoDeuce; // リーグを開くたびに最新の設定が届くように、リーグのデータにも入れる
     L.total = L.matches.length;
     L.done = L.matches.filter(function (m) { return m.status === STATUS.DONE; }).length;
@@ -93,6 +94,8 @@ function buildSnapshot_(opt) {
       title: settings.title,
       leagueSets: settings.leagueSets,
       leagueNoDeuce: !!settings.leagueNoDeuce,
+      lockLeague: !!settings.lockLeague,
+      lockTour: !!settings.lockTour,
       advanceCount: settings.advanceCount,
       requiresEntryCode: !!settings.entryCode,
       leagues: bootLeagues,

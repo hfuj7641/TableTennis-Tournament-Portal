@@ -186,6 +186,19 @@ function adminSetStatus(tid, pw, status) {
   return adminGetData(tid, pw);
 }
 
+/** 結果の編集不可（締め切り）を切り替える。kind = 'league' | 'tour' */
+function adminSetLock(tid, pw, kind, locked) {
+  useTournament_(tid);
+  checkAdmin_(pw);
+  const key = kind === 'tour' ? 'lockTour' : 'lockLeague';
+  const input = {};
+  input[key] = !!locked;
+  saveSettings_(input);
+  writeLog_([{ kind: '管理', action: (kind === 'tour' ? 'トーナメント' : 'リーグ戦') + 'の結果を' + (locked ? '編集不可にした' : '編集可に戻した') }], metaFrom_(arguments));
+  clearCache_();
+  return adminGetData(tid, pw);
+}
+
 /** 大会情報（場所・住所・開始時間・当日の連絡先・メモ）を保存する */
 function adminSaveInfo(tid, pw, info) {
   useTournament_(tid);

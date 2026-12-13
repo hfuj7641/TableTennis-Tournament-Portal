@@ -71,6 +71,7 @@ function apiSaveMatch(tid, p) {
   useTournament_(tid);
   p = p || {};
   const settings = checkEntryCode_(p.code);
+  if (settings.lockLeague) throw new Error('リーグ戦の結果は締め切られました（編集不可）。修正が必要な場合は大会スタッフに連絡してください。');
 
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) {

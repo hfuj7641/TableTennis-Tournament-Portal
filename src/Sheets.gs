@@ -17,6 +17,8 @@ const SETTING_DEFS = [
   { key: 'upperSets', label: '上位トーナメントのセット数', def: 5, type: 'sets', desc: '5 = 5セットマッチ（3セット先取）' },
   { key: 'lowerSets', label: '下位トーナメントのセット数', def: 3, type: 'sets', desc: '3 = 3セットマッチ（2セット先取）' },
   { key: 'tableCount', label: '台の数', def: 4, type: 'int', desc: 'トーナメントで使う卓球台の数。空いた台に次の試合を自動で割り当てます' },
+  { key: 'lockLeague', label: 'リーグ戦の結果を編集不可にする', def: false, type: 'bool', desc: 'TRUE なら Web からリーグ戦の結果の入力・修正ができなくなります（閲覧のみ）。管理者画面のチェックで切り替え' },
+  { key: 'lockTour', label: 'トーナメントの結果を編集不可にする', def: false, type: 'bool', desc: 'TRUE なら Web からトーナメントの結果の入力・修正・試合開始ができなくなります（閲覧のみ）。管理者画面のチェックで切り替え' },
   { key: 'leagueNoDeuce', label: 'リーグ戦はデュースなし（11点先取）', def: false, type: 'bool', desc: 'TRUE ならリーグ戦は10-10になってもデュースにせず、先に11点取った方がそのセットの勝ち（11-10で終了）。トーナメントは通常どおり（10-10以降は2点差）' },
   { key: 'thirdPlace', label: '3位決定戦を行う', def: true, type: 'bool', desc: 'TRUE なら上位・下位トーナメントそれぞれで準決勝の敗者どうしの3位決定戦を行います' },
   { key: 'advanceCount', label: '上位トーナメント進出人数（各リーグ）', def: 2, type: 'int', desc: '各リーグの上位何名が上位トーナメントに進むか' },

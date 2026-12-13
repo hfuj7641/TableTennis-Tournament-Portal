@@ -571,7 +571,7 @@
     var w1 = m.status === STATUS.DONE && m.winner === m.p1;
     var w2 = m.status === STATUS.DONE && m.winner === m.p2;
     var actions = '';
-    if (S.mode === 'player') {
+    if (S.mode === 'player' && !leagueLocked(L)) {
       if (m.status === STATUS.DONE) actions = '<span class="btn" data-act="edit" data-id="' + esc(m.id) + '">✏️ 修正</span>';
       else if (m.status === STATUS.PROGRESS) actions = '<span class="btn accent" data-act="edit" data-id="' + esc(m.id) + '">続きを入力</span>';
       else actions = '<span class="btn accent" data-act="edit" data-id="' + esc(m.id) + '">結果を入力</span>';
@@ -596,6 +596,7 @@
     html += '<div class="summary"><span class="small"><b>' + L.done + '</b> / ' + L.total + ' 試合終了</span><div class="bar"><i style="width:' + pct + '%"></i></div>' +
       '<button class="icon-btn" data-act="refresh" title="更新">🔄</button></div>';
     html += '<p class="small muted" style="margin:6px 0 0">' + L.bestOf + 'セットマッチ（' + L.need + 'セット先取）・試合の順番は自由です</p>';
+    if (leagueLocked(L)) html += lockNotice('リーグ戦');
     html += '<div class="players-row">' + L.players.map(function (p) {
       return '<button class="pchip' + (focus === p.num ? ' on' : '') + '" data-act="focus" data-num="' + p.num + '"><span class="num">' + p.num + '</span>' + esc(p.label || p.name) + '</button>';
     }).join('') + '</div>';
@@ -693,6 +694,7 @@
     return {
       kind: 'league',
       head: 'リーグ ' + L.no,
+      locked: leagueLocked(L),
       // デュースなしの設定（リーグのデータの値を優先。古いサーバーの場合は boot の値）
       noDeuce: L.noDeuce !== undefined ? !!L.noDeuce : !!(S.boot && S.boot.leagueNoDeuce),
       title: function (m) { return '第' + m.no + '試合'; },
@@ -711,6 +713,7 @@
     return {
       kind: 'tour',
       head: m.type + 'トーナメント ' + m.roundName,
+      locked: tourLocked(),
       title: function (x) { return x.type + 'T ' + x.roundName; },
       back: { view: 'bracket', params: { type: key, focus: S.params.focus || null } },
       entryParams: function (x) { return { kind: 'tour', type: key, id: x.id, focus: S.params.focus || null }; },
@@ -729,6 +732,13 @@
     var L = S.leagues[S.params.league];
     var m = L && findMatch(L, S.params.id);
     return m ? { ctx: leagueCtx(L), m: m } : null;
+  }
+
+  /** 結果の編集不可（管理者が締め切った）か。データ側の値を優先し、無ければ boot の値 */
+  function leagueLocked(L) { return L && L.locked !== undefined ? !!L.locked : !!(S.boot && S.boot.lockLeague); }
+  function tourLocked() { return S.tour && S.tour.locked !== undefined ? !!S.tour.locked : !!(S.boot && S.boot.lockTour); }
+  function lockNotice(what) {
+    return '<div class="notice info" style="margin-top:12px">🔒 ' + what + 'の結果は<b>締め切りました</b>（編集できません。閲覧のみ）。修正が必要な場合は大会スタッフに連絡してください。</div>';
   }
 
   function playable(m) {
@@ -774,7 +784,7 @@
     if (m.updated) html += '<p class="small muted" style="text-align:right;margin:8px 0 0">最終更新 ' + esc(m.updated) + '</p>';
 
     var buttons = [{ label: '閉じる', value: null, cls: 'ghost' }];
-    if (S.mode === 'player' && playable(m)) {
+    if (S.mode === 'player' && playable(m) && !ctx.locked) {
       buttons.push({ label: m.status === STATUS.NONE ? '結果を入力する' : m.status === STATUS.PROGRESS ? '続きを入力する' : '✏️ 修正する', value: 'edit', cls: 'accent' });
     }
     modal({ title: ctx.title(m), icon: '🏓', html: html, buttons: buttons }).then(function (v) {
@@ -785,6 +795,7 @@
   /* ----- entry ----- */
 
   function openEntry(ctx, m, replace) {
+    if (ctx.locked) { alertBox('編集できません', '<p>' + (ctx.kind === 'tour' ? 'トーナメント' : 'リーグ戦') + 'の結果は締め切られました（閲覧のみ）。</p>', '🔒'); return; }
     var sets = [];
     for (var i = 0; i < MAX_SETS; i++) {
       var s = m.sets && m.sets[i];
@@ -795,7 +806,7 @@
   }
 
   function renderEntry(ctx, m) {
-    if (!m || S.mode !== 'player' || !playable(m)) { go(ctx.back.view, ctx.back.params, true); return; }
+    if (!m || S.mode !== 'player' || !playable(m) || ctx.locked) { go(ctx.back.view, ctx.back.params, true); return; }
     if (!S.entry || S.entry.id !== m.id) {
       openEntry(ctx, m, true);
       return;
@@ -1144,7 +1155,7 @@
     // 一括選択: 呼び出し中でなくなった試合は選択から外す
     var calledIds = called.map(function (b) { return b.id; });
     Object.keys(S.tsel).forEach(function (id) { if (calledIds.indexOf(id) < 0) delete S.tsel[id]; });
-    var canBulk = S.mode === 'player' && called.length > 0;
+    var canBulk = S.mode === 'player' && called.length > 0 && !tourLocked();
     var card = function (b, kind) {
       var m = T.byId[b.id];
       var sel = kind === 'called' && S.tsel[m.id];
@@ -1154,7 +1165,7 @@
         (kind === 'called' ? '<span class="callmark">' + (canBulk ? '呼出中' : '呼び出し中') + '</span>' : '<span class="playmark">試合中</span>') + '</div>' +
         '<div class="small muted">' + esc(m.roundName) + (kind === 'playing' ? ' ・ ' + m.c1 + '-' + m.c2 : '') + ' ・ ' + m.bestOf + 'セット</div>' +
         '<div class="tpl">' + nameHtml(m, 1) + '</div><div class="tpl">' + nameHtml(m, 2) + '</div>' +
-        (kind === 'called' && S.mode === 'player' ? '<div class="small callhint">タップして試合開始・結果入力</div>' : '') + '</div>';
+        (kind === 'called' && S.mode === 'player' && !tourLocked() ? '<div class="small callhint">タップして試合開始・結果入力</div>' : '') + '</div>';
     };
     html += '<div class="section-title">📣 呼び出し中（新しく割り当てた台・選手は台へ移動してください）</div>';
     if (canBulk) {
@@ -1242,7 +1253,7 @@
     var w1 = m.status === STATUS.DONE && m.winner === m.p1;
     var w2 = m.status === STATUS.DONE && m.winner === m.p2;
     var act = '';
-    if (S.mode === 'player' && playable(m)) {
+    if (S.mode === 'player' && playable(m) && !tourLocked()) {
       act = m.status === STATUS.DONE ? '<span class="btn" data-act="tedit" data-id="' + esc(m.id) + '">✏️ 修正</span>'
         : '<span class="btn accent" data-act="tedit" data-id="' + esc(m.id) + '">' + (m.status === STATUS.PROGRESS ? '続きを入力' : '結果を入力') + '</span>';
     }
@@ -1270,6 +1281,7 @@
     var b = T[key];
     var focus = S.params.focus || null;
     var html = topbar('トーナメント', 'select') + '<div class="wrap wide">';
+    if (tourLocked()) html += lockNotice('トーナメント');
     if (T.upper && T.lower) {
       html += '<div class="tabs"><button class="' + (key === 'upper' ? 'on' : '') + '" data-act="btab" data-type="upper">🥇 上位トーナメント</button>' +
         '<button class="' + (key === 'lower' ? 'on' : '') + '" data-act="btab" data-type="lower">下位トーナメント</button></div>';
@@ -1617,6 +1629,10 @@
         return '<button class="' + (cst === k ? 'on ' + (k === '開催前' ? 'before' : k === '開催中' ? 'playing' : 'done') : '') + '" data-act="adm-status" data-v="' + k + '">' + k + '</button>';
       }).join('') + '</div>' +
       '<p class="small" style="margin:8px 0 0">現在: <b>' + esc(cst) + '</b> … ' + esc(stDesc[cst]) + '</p></div>';
+    html += '<div class="section-title">結果の締め切り（編集不可）</div><div class="card">' +
+      '<label class="chkline"><input type="checkbox" data-act="adm-lock" data-kind="league"' + (s.lockLeague ? ' checked' : '') + '> 🔒 リーグ戦の結果を編集不可にする</label>' +
+      '<label class="chkline"><input type="checkbox" data-act="adm-lock" data-kind="tour"' + (s.lockTour ? ' checked' : '') + '> 🔒 トーナメントの結果を編集不可にする</label>' +
+      '<p class="small muted" style="margin:4px 0 0">チェックすると、Web から結果の入力・修正ができなくなります（閲覧はできます）。チェックを外すと元に戻ります。リーグ戦が終わったらリーグ戦だけ、大会の最後に両方、のように使えます。スプレッドシートを直接編集することはできます。</p></div>';
     var inf = function (k, label, ph) { return '<div class="form-row"><label>' + label + '</label><input name="' + k + '" value="' + esc(s[k] || '') + '" placeholder="' + esc(ph) + '" autocomplete="off"></div>'; };
     html += '<div class="section-title">大会情報（開催前から大会トップに公開）</div><div class="card" id="info-form">' +
       inf('venue', '場所', '例: 〇〇市総合体育館 第2競技場') +
@@ -2191,7 +2207,7 @@
         if (S.view === 'tpreview') return; // 確認画面では試合を開かない
         var tm = S.tour && S.tour.byId[el.getAttribute('data-id')];
         if (!tm) return;
-        if (S.mode === 'player' && playable(tm) && tm.status !== STATUS.DONE) openEntry(tourCtx(tm), tm);
+        if (S.mode === 'player' && playable(tm) && tm.status !== STATUS.DONE && !tourLocked()) openEntry(tourCtx(tm), tm);
         else showDetail(tourCtx(tm), tm);
         break;
       }
@@ -2217,7 +2233,7 @@
         if (ev.target.closest('[data-act="edit"]')) return; // 修正ボタンは別処理
         var m = L && findMatch(L, el.getAttribute('data-id'));
         if (!m) return;
-        if (S.mode === 'player' && m.status !== STATUS.DONE && S.view === 'league') openEntry(leagueCtx(L), m);
+        if (S.mode === 'player' && m.status !== STATUS.DONE && S.view === 'league' && !leagueLocked(L)) openEntry(leagueCtx(L), m);
         else showDetail(leagueCtx(L), m);
         break;
       }
@@ -2269,6 +2285,24 @@
         loadBoot(true).then(function () { if (S.view === 'rules') render(); }).catch(function () {});
         go('rules', {});
         break;
+      case 'adm-lock': {
+        var lk = el.getAttribute('data-kind');
+        var on = el.checked;
+        var what = lk === 'tour' ? 'トーナメント' : 'リーグ戦';
+        modal({
+          title: on ? what + 'の結果を編集不可にしますか？' : what + 'の結果を編集できるように戻しますか？', icon: '🔒',
+          html: '<p>' + (on ? 'Web から' + what + 'の結果の入力・修正ができなくなります（閲覧はできます）。' : 'Web から' + what + 'の結果の入力・修正ができるようになります。') + '</p>',
+          buttons: [{ label: 'やめる', value: false, cls: 'ghost' }, { label: on ? '編集不可にする' : '編集可に戻す', value: true, cls: 'primary' }],
+        }).then(function (ok) {
+          if (!ok) { el.checked = !on; return; }
+          adminCall('adminSetLock', lk, on).then(function (d) {
+            S.admin = d; render(); toast(what + 'の結果を' + (on ? '編集不可にしました' : '編集できるようにしました'));
+            S.leagues = {}; S.tour = null;
+            loadBoot(true).catch(function () {});
+          }).catch(function () { el.checked = !on; });
+        });
+        break;
+      }
       case 'adm-status': {
         var nst = el.getAttribute('data-v');
         if (nst === (S.admin.settings.status || '開催中')) break;

@@ -535,7 +535,7 @@ function tourExists_() {
 function buildTourData_(ms, settings, byNum) {
   if (!ms.length) return { exists: false };
   const T = settings.tableCount;
-  const out = { exists: true, tables: T, upper: null, lower: null, board: [], queue: [], withdrawn: [] };
+  const out = { exists: true, tables: T, locked: !!settings.lockTour, upper: null, lower: null, board: [], queue: [], withdrawn: [] };
   Object.keys(byNum).forEach(function (k) { if (byNum[k].withdrawn) out.withdrawn.push(Number(k)); });
   const fill = function (m, side) {
     const num = side === 1 ? m.p1 : m.p2;
@@ -754,6 +754,7 @@ function apiSaveTMatch(tid, p) {
   useTournament_(tid);
   p = p || {};
   const settings = checkEntryCode_(p.code);
+  if (settings.lockTour) throw new Error('トーナメントの結果は締め切られました（編集不可）。修正が必要な場合は大会スタッフに連絡してください。');
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) throw new Error('ただいま混み合っています。少し待ってからもう一度「保存」を押してください。');
   try {
@@ -839,6 +840,7 @@ function apiSaveTMatch(tid, p) {
 function apiStartTMatches(tid, ids, code) {
   useTournament_(tid);
   const settings = checkEntryCode_(code);
+  if (settings.lockTour) throw new Error('トーナメントの結果は締め切られました（編集不可）。');
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) throw new Error('ただいま混み合っています。少し待ってからもう一度お試しください。');
   try {
