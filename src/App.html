@@ -687,6 +687,8 @@
     return {
       kind: 'league',
       head: 'リーグ ' + L.no,
+      // デュースなしの設定（リーグのデータの値を優先。古いサーバーの場合は boot の値）
+      noDeuce: L.noDeuce !== undefined ? !!L.noDeuce : !!(S.boot && S.boot.leagueNoDeuce),
       title: function (m) { return '第' + m.no + '試合'; },
       back: { view: 'league', params: { league: L.no, focus: S.params.focus || null } },
       entryParams: function (m) { return { kind: 'league', league: L.no, id: m.id, focus: S.params.focus || null }; },
@@ -782,7 +784,7 @@
       var s = m.sets && m.sets[i];
       sets.push(s ? [String(s[0]), String(s[1])] : ['', '']);
     }
-    S.entry = { id: m.id, ver: m.ver, sets: sets, wasStatus: m.status, progress: m.status === STATUS.DONE ? 'done' : m.status === STATUS.PROGRESS ? 'playing' : 'before', autoDone: false, bestOf: m.bestOf, noDeuce: ctx.kind !== 'tour' && !!(S.boot && S.boot.leagueNoDeuce) };
+    S.entry = { id: m.id, ver: m.ver, sets: sets, wasStatus: m.status, progress: m.status === STATUS.DONE ? 'done' : m.status === STATUS.PROGRESS ? 'playing' : 'before', autoDone: false, bestOf: m.bestOf, noDeuce: !!ctx.noDeuce };
     go('entry', ctx.entryParams(m), replace);
   }
 
