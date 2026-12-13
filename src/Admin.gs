@@ -255,7 +255,7 @@ function newMatchRow_(league, no, a, b, bestOf) {
 
 /**
  * リーグ戦を作成する。
- * 参加確認済みでくじ番号のある選手を、ランダムに leagueCount 個のリーグへ振り分ける（支払確認は不要）。
+ * 参加確認済みでくじ番号のある選手を leagueCount 個のリーグへ振り分ける（支払確認は不要）。
  * シード選手は同じリーグにならないように振り分ける（シード選手がリーグ数より多い場合はできるだけ均等に）。
  */
 function createLeagues_(settings, force) {

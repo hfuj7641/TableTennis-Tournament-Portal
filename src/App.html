@@ -1653,8 +1653,8 @@
     html += '<div class="section-title">リーグ戦作成</div><div class="card"><div id="adm-preview" class="preview"></div>' +
       (A.leagues.length ? '<div class="notice warn">作成済みのリーグ: ' + A.leagues.map(function (l) { return 'リーグ' + l.no + '（' + l.count + '名・' + l.done + '/' + l.total + '試合）'; }).join('、') +
         (A.resultCount ? '<br><b>' + A.resultCount + '試合の結果が入力済みです。作り直すと消えます。</b>' : '') + '</div>' : '') +
-      '<div class="row-actions"><button class="btn accent block" data-act="adm-create">🎲 リーグ戦作成（ランダムに振り分け）</button></div>' +
-      '<p class="small muted">上の設定を保存してから、参加確認済みでくじ番号のある選手をランダムにリーグへ振り分け、総当たりの試合表を作成します（支払いが未確認でも対象になります）。★シード選手は同じリーグにならないように振り分けます。</p></div>';
+      '<div class="row-actions"><button class="btn accent block" data-act="adm-create">🎲 リーグ戦作成（くじ番号順に振り分け）</button></div>' +
+      '<p class="small muted">上の設定を保存してから、参加確認済みでくじ番号のある選手をリーグへ振り分け、総当たりの試合表を作成します（支払いが未確認でも対象になります）。★シード選手は先に別々のリーグへランダムに入れ、一般の選手はくじ番号の小さい順にリーグ1から埋めていきます。</p></div>';
 
     if (A.leagues.length) {
       html += '<div class="section-title">トーナメント作成</div><div class="card">' +
@@ -1989,7 +1989,7 @@
     var f = adminForm();
     var go2 = force ? Promise.resolve(true) : modal({
       title: 'リーグ戦を作成しますか？', icon: '🎲',
-      html: '<p>現在の設定（' + f.leagueCount + 'リーグ・' + f.leagueSets + 'セットマッチ）で、対象選手 ' + (S.admin.stats.eligible + S.admin.missingNumber.length) + ' 名（くじ番号が空欄の選手には自動で番号を付けます）をランダムに振り分けます。</p>',
+      html: '<p>現在の設定（' + f.leagueCount + 'リーグ・' + f.leagueSets + 'セットマッチ）で、対象選手 ' + (S.admin.stats.eligible + S.admin.missingNumber.length) + ' 名（くじ番号が空欄の選手には自動で番号を付けます）を振り分けます。★シード選手は別々のリーグへランダムに、一般の選手はくじ番号の小さい順にリーグ1から入ります。</p>',
       buttons: [{ label: 'やめる', value: false, cls: 'ghost' }, { label: '作成する', value: true, cls: 'accent' }],
     });
     go2.then(function (ok) {

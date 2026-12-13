@@ -29,15 +29,16 @@ function leagueSizes_(n, L) {
 }
 
 /**
- * 選手をランダムに L 個のリーグに振り分ける。各リーグ内はくじ番号順。
- * シード選手（p.seed）は先に1リーグ1名ずつ入れる（リーグ数より多いときは2巡目、3巡目…とできるだけ均等に）。
- * 人数が1名多いリーグがどれになるかもランダム。
+ * 選手を L 個のリーグに振り分ける。各リーグ内はくじ番号順。
+ * 1. シード選手（p.seed）を先にランダムなリーグへ1リーグ1名ずつ入れる（リーグ数より多いときは2巡目、3巡目…とできるだけ均等に）
+ * 2. 一般の選手は、くじ番号の小さい順にリーグ1から埋めていく（リーグ1が定員になったらリーグ2 …）
+ * 人数が割り切れないときは、番号の小さいリーグが1名多くなる。
  */
 function distributeToLeagues_(players, L) {
-  const sizes = shuffle_(leagueSizes_(players.length, L));
+  const sizes = leagueSizes_(players.length, L);
   const groups = sizes.map(function () { return []; });
   const seeds = shuffle_(players.filter(function (p) { return p.seed; }));
-  const others = shuffle_(players.filter(function (p) { return !p.seed; }));
+  const others = players.filter(function (p) { return !p.seed; }).sort(function (a, b) { return a.num - b.num; });
   seeds.forEach(function (p) {
     // シード選手が最も少なく、まだ空きのあるリーグ（同じならランダム）
     let best = null;
