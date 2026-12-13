@@ -139,9 +139,14 @@
 
   function need(bestOf) { return Math.floor(bestOf / 2) + 1; }
 
-  function validGame(x, y) {
+  /** 11点先取・10-10以降は2点差。noDeuce（リーグ戦のデュースなし）なら 11-10 まで */
+  function validGame(x, y, noDeuce) {
     var w = Math.max(x, y), l = Math.min(x, y);
+    if (noDeuce) return w === 11 && l <= 10;
     return (w === 11 && l <= 9) || (w > 11 && w - l === 2);
+  }
+  function gameRuleText(noDeuce) {
+    return noDeuce ? '11点先取・デュースなし（10-10の次の1点で決着）' : '11点先取・10-10以降は2点差';
   }
 
   function setsText(sets) {
@@ -771,7 +776,7 @@
       var s = m.sets && m.sets[i];
       sets.push(s ? [String(s[0]), String(s[1])] : ['', '']);
     }
-    S.entry = { id: m.id, ver: m.ver, sets: sets, wasStatus: m.status, progress: m.status === STATUS.DONE ? 'done' : m.status === STATUS.PROGRESS ? 'playing' : 'before', autoDone: false, bestOf: m.bestOf };
+    S.entry = { id: m.id, ver: m.ver, sets: sets, wasStatus: m.status, progress: m.status === STATUS.DONE ? 'done' : m.status === STATUS.PROGRESS ? 'playing' : 'before', autoDone: false, bestOf: m.bestOf, noDeuce: ctx.kind !== 'tour' && !!(S.boot && S.boot.leagueNoDeuce) };
     go('entry', ctx.entryParams(m), replace);
   }
 
@@ -789,6 +794,7 @@
     html += '<div class="entry-head"><div class="small muted">' + esc(ctx.head) + ' ・ ' + bo + 'セットマッチ（' + n + 'セット先取）</div>' +
       (ctx.kind === 'tour' && m.table ? '<div class="table-big">台 ' + m.table + '</div>' : '') +
       '<div class="vs"><div><span class="num">' + m.p1 + '</span><br>' + nameHtml(m, 1) + '</div><div class="x">VS</div><div><span class="num">' + m.p2 + '</span><br>' + nameHtml(m, 2) + '</div></div></div>';
+    if (E.noDeuce) html += '<div class="notice info">🏓 リーグ戦は<b>デュースなし</b>です。10-10になったら、次の1点を取った方がそのセットの勝ち（11-10）。</div>';
     if (E.wasStatus === STATUS.DONE) html += '<div class="notice warn">⚠️ 終了済みの試合の結果を修正しています。' + (ctx.kind === 'tour' ? '勝者を変える場合、次の試合がまだ始まっていなければ自動で差し替わります。' : '') + '</div>';
     if (E.wasStatus === STATUS.PROGRESS) html += '<div class="notice info">' + (m.sets && m.sets.length || ctx.kind !== 'tour' ? '途中経過が保存されています。続きを入力してください。' : '試合中です。試合が終わったら全セットの得点を入力して保存してください。') + '</div>';
 
@@ -861,7 +867,7 @@
       if (gap) { errors.push('第' + (i + 1) + 'セット: 前のセットが空欄です。第1セットから順に入力してください'); continue; }
       if (a >= n || b >= n) { errors.push('第' + (i + 1) + 'セット: すでに勝敗が決まっています（' + n + 'セット先取）。このセットは不要です'); continue; }
       if (xi === yi) { errors.push('第' + (i + 1) + 'セット: 同点（' + xi + '-' + yi + '）になっています'); continue; }
-      if (!validGame(xi, yi)) warnings.push('第' + (i + 1) + 'セット（' + xi + '-' + yi + '）: 11点先取・10-10以降は2点差のルールに合いません');
+      if (!validGame(xi, yi, E.noDeuce)) warnings.push('第' + (i + 1) + 'セット（' + xi + '-' + yi + '）: ' + gameRuleText(E.noDeuce) + 'のルールに合いません');
       if (xi > yi) a++; else b++;
       sets.push([xi, yi]);
     }
@@ -877,7 +883,7 @@
       var filled = inputs[0].value !== '' && inputs[1].value !== '';
       inputs[0].classList.toggle('won', filled && x > y);
       inputs[1].classList.toggle('won', filled && y > x);
-      rows[i].querySelector('.mk').textContent = filled && x !== y && !validGame(x, y) ? '⚠️' : '';
+      rows[i].querySelector('.mk').textContent = filled && x !== y && !validGame(x, y, S.entry && S.entry.noDeuce) ? '⚠️' : '';
     }
     var calc = document.getElementById('calc');
     if (!calc) return;
@@ -1630,6 +1636,8 @@
       '<div class="form-row"><label>各リーグの標準選手数</label><input name="playersPerLeague" type="text" inputmode="numeric" autocomplete="off" data-num="1" value="' + s.playersPerLeague + '"></div>' +
       '</div>' +
       '<div class="form-row"><label>リーグ戦の1試合のセット数</label><select name="leagueSets">' + opt(s.leagueSets) + '</select></div>' +
+      '<div class="form-row"><label class="chkline" style="margin:0;font-weight:inherit"><input type="checkbox" name="leagueNoDeuce"' + (s.leagueNoDeuce ? ' checked' : '') + ' style="width:20px;height:20px;padding:0"> リーグ戦はデュースなし（11点先取）</label>' +
+      '<div class="hint">チェックすると、リーグ戦は10-10になっても2点差にせず、先に11点取った方がそのセットの勝ち（11-10で終了）になります。トーナメントは通常どおり（10-10以降は2点差）です</div></div>' +
       '<div class="grid2">' +
       '<div class="form-row"><label>上位トーナメントのセット数</label><select name="upperSets">' + opt(s.upperSets) + '</select></div>' +
       '<div class="form-row"><label>下位トーナメントのセット数</label><select name="lowerSets">' + opt(s.lowerSets) + '</select></div>' +
@@ -1701,7 +1709,8 @@
     var f = document.getElementById('adm-form');
     var out = {};
     f.querySelectorAll('input[name],select[name]').forEach(function (el) {
-      out[el.name] = el.getAttribute('data-bool') ? el.value === '1'
+      out[el.name] = el.type === 'checkbox' ? el.checked
+        : el.getAttribute('data-bool') ? el.value === '1'
         : el.getAttribute('data-num') ? parseInt(toDigits(el.value), 10)
         : el.tagName === 'SELECT' ? parseInt(el.value, 10) : el.value;
     });

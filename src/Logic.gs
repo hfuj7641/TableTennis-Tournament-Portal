@@ -124,10 +124,14 @@ function evaluateSets_(sets, bestOf) {
   return { a: a, b: b, need: need, winner: winner, errors: errors };
 }
 
-/** 卓球のルール（11点先取・10-10以降は2点差）として成り立つ得点か */
-function isValidGameScore_(x, y) {
+/**
+ * 卓球のルール（11点先取・10-10以降は2点差）として成り立つ得点か。
+ * noDeuce = true のとき（デュースなし）は、11点先取で 11-10 まで（12点以上はない）。
+ */
+function isValidGameScore_(x, y, noDeuce) {
   const w = Math.max(x, y);
   const l = Math.min(x, y);
+  if (noDeuce) return w === 11 && l <= 10;
   return (w === 11 && l <= 9) || (w > 11 && w - l === 2);
 }
 

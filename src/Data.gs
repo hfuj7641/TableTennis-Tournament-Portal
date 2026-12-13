@@ -91,6 +91,7 @@ function buildSnapshot_(opt) {
       tour: tour.exists ? { upper: tourSummary(tour.upper), lower: tourSummary(tour.lower), tables: tour.tables } : null,
       title: settings.title,
       leagueSets: settings.leagueSets,
+      leagueNoDeuce: !!settings.leagueNoDeuce,
       advanceCount: settings.advanceCount,
       requiresEntryCode: !!settings.entryCode,
       leagues: bootLeagues,
