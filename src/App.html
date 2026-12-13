@@ -1603,17 +1603,22 @@
       '<div class="stat"><b>' + st.total + '</b><small>登録</small></div>' +
       '<div class="stat"><b>' + st.attend + '</b><small>参加確認済</small></div>' +
       '<div class="stat"><b>' + st.paid + '</b><small>支払確認済</small></div>' +
-      '<div class="stat"><b>' + st.eligible + '</b><small>リーグ対象<br>（参加・支払・くじ番号あり）</small></div>' +
+      '<div class="stat"><b>' + st.eligible + '</b><small>リーグ対象<br>（参加確認・くじ番号あり）</small></div>' +
+      '<div class="stat"><b>' + (st.seeds || 0) + '</b><small>★シード選手</small></div>' +
       '</div>';
     if (A.duplicates.length) {
       html += '<div class="notice warn">⚠️ くじ番号が重複しています:<ul class="list-plain">' + A.duplicates.map(function (d) { return '<li>' + d.num + '番: ' + esc(d.names.join('、')) + '</li>'; }).join('') + '</ul></div>';
     }
     if (A.missingNumber.length) {
-      html += '<div class="notice warn">参加・支払済みでくじ番号が未記入: ' + A.missingNumber.length + '名<ul class="list-plain">' + A.missingNumber.map(function (p) { return '<li>' + esc(withTeam(p.name, p.team)) + ' … ' + p.row + '行目</li>'; }).join('') + '</ul>' +
+      html += '<div class="notice warn">参加確認済みでくじ番号が未記入: ' + A.missingNumber.length + '名<ul class="list-plain">' + A.missingNumber.map(function (p) { return '<li>' + esc(withTeam(p.name, p.team)) + ' … ' + p.row + '行目</li>'; }).join('') + '</ul>' +
         '<div class="row-actions"><button class="btn" data-act="adm-assign">🎲 空いている番号を自動で割り当てる</button></div></div>';
     }
     if (A.attendNotPaid.length) {
-      html += '<div class="notice info">参加確認済みで支払いが未確認: ' + A.attendNotPaid.map(function (p) { return esc(withTeam(p.name, p.team)); }).join('、') + '</div>';
+      html += '<div class="notice info">💴 支払いが未確認（リーグには入れます。後で「支払確認」にチェックしてください）: ' + A.attendNotPaid.length + '名<br>' + A.attendNotPaid.map(function (p) { return esc(withTeam(p.name, p.team)); }).join('、') + '</div>';
+    }
+    if (A.seedPlayers && A.seedPlayers.length) {
+      html += '<div class="notice info">★シード選手（リーグ戦では別々のリーグ、トーナメントではできるだけ離れた山に入ります）: ' + A.seedPlayers.map(function (p) { return esc(withTeam(p.name, p.team)); }).join('、') +
+        (A.seedPlayers.length > (S.admin.settings.leagueCount || 0) ? '<br><b>シード選手がリーグ数より多いため、一部のリーグには2名以上入ります（できるだけ均等に分けます）。</b>' : '') + '</div>';
     }
     html += '<div class="row-actions"><button class="btn ghost" data-act="adm-reload">🔄 最新の状態を読み込む</button></div></div>';
 
@@ -1638,7 +1643,7 @@
       '<div class="form-row"><label>遅れて来た選手をリーグに自動追加</label><select name="autoAssignLate" data-bool="1">' +
       '<option value="1"' + (s.autoAssignLate ? ' selected' : '') + '>する（人数の少ないリーグへ自動で追加）</option>' +
       '<option value="0"' + (!s.autoAssignLate ? ' selected' : '') + '>しない（管理者が手動で追加）</option></select>' +
-      '<div class="hint">リーグ作成後に「参加者」シートで参加・支払確認が付いた選手を、自動でリーグに入れて試合を追加します。くじ番号が空欄なら自動で付けます。</div></div>' +
+      '<div class="hint">リーグ作成後に「参加者」シートで参加確認が付いた選手を、自動でリーグに入れて試合を追加します。くじ番号が空欄なら自動で付けます。</div></div>' +
       '<div class="grid2">' +
       '<div class="form-row"><label>選手入力パスコード</label><input name="entryCode" value="' + esc(s.entryCode) + '" autocomplete="off"><div class="hint">空欄なら不要</div></div>' +
       '<div class="form-row"><label>管理者パスワード</label><input name="adminPassword" value="' + esc(s.adminPassword) + '" autocomplete="off"></div>' +
@@ -1649,7 +1654,7 @@
       (A.leagues.length ? '<div class="notice warn">作成済みのリーグ: ' + A.leagues.map(function (l) { return 'リーグ' + l.no + '（' + l.count + '名・' + l.done + '/' + l.total + '試合）'; }).join('、') +
         (A.resultCount ? '<br><b>' + A.resultCount + '試合の結果が入力済みです。作り直すと消えます。</b>' : '') + '</div>' : '') +
       '<div class="row-actions"><button class="btn accent block" data-act="adm-create">🎲 リーグ戦作成（ランダムに振り分け）</button></div>' +
-      '<p class="small muted">上の設定を保存してから、参加・支払済みでくじ番号のある選手をランダムにリーグへ振り分け、総当たりの試合表を作成します。</p></div>';
+      '<p class="small muted">上の設定を保存してから、参加確認済みでくじ番号のある選手をランダムにリーグへ振り分け、総当たりの試合表を作成します（支払いが未確認でも対象になります）。★シード選手は同じリーグにならないように振り分けます。</p></div>';
 
     if (A.leagues.length) {
       html += '<div class="section-title">トーナメント作成</div><div class="card">' +
@@ -1671,7 +1676,7 @@
     if (A.leagues.length && !A.tour) {
       html += '<div class="section-title">遅れて来た選手をリーグに追加</div><div class="card">' +
         '<p class="small muted" style="margin-top:0">' + (s.autoAssignLate
-          ? '自動追加：<b>オン</b>。「参加者」シートに選手を追加して参加・支払確認を付けると、人数の少ないリーグへ自動で追加されます（くじ番号が空欄なら自動で付きます）。'
+          ? '自動追加：<b>オン</b>。「参加者」シートに選手を追加して参加確認を付けると、人数の少ないリーグへ自動で追加されます（くじ番号が空欄なら自動で付きます）。'
           : '自動追加：<b>オフ</b>。下で追加先のリーグを選んで追加してください。') + '</p>';
       if (A.unassigned.length && s.autoAssignLate) html += '<button class="btn accent block" data-act="adm-late" style="margin-bottom:12px">今すぐ自動で追加する（' + A.unassigned.length + '名）</button>';
       if (A.unassigned.length) {
@@ -1775,7 +1780,7 @@
     if (!x || x.skipped) return '<p><b>' + title + '</b>: 2名未満のため作成しませんでした</p>';
     return '<p style="margin:10px 0 4px"><b>' + title + '</b>（' + x.count + '名' + (x.byes ? '・不戦勝 ' + x.byes : '') + '）</p><ol class="list-plain seed-list">' +
       x.seeds.map(function (e) {
-        return '<li>' + (e.withdrawn ? '<span class="wd">' + esc(withTeam(e.name, e.team)) + '</span> ' + '<span class="badge wdb">棄権</span>' : esc(withTeam(e.name, e.team))) + ' <span class="small muted">リーグ' + e.league + '・' + e.rank + '位・' + e.wins + '勝' + e.losses + '敗・セット' + e.setsWon + '-' + e.setsLost + '</span></li>';
+        return '<li>' + (e.star ? '★ ' : '') + (e.withdrawn ? '<span class="wd">' + esc(withTeam(e.name, e.team)) + '</span> ' + '<span class="badge wdb">棄権</span>' : esc(withTeam(e.name, e.team))) + (e.star ? ' <span class="small muted">（シード選手）</span>' : '') + ' <span class="small muted">リーグ' + e.league + '・' + e.rank + '位・' + e.wins + '勝' + e.losses + '敗・セット' + e.setsWon + '-' + e.setsLost + '</span></li>';
       }).join('') + '</ol>';
   }
 
@@ -1783,7 +1788,7 @@
 
   var MAIL_FILTERS = [
     ['all', '全員'], ['attend', '参加確認済み'], ['paid', '支払確認済み'], ['unpaid', '参加確認済み・未払い'],
-    ['eligible', 'リーグ対象（参加・支払・くじ番号あり）'], ['notattend', '参加確認がまだの人'],
+    ['eligible', 'リーグ対象（参加確認・くじ番号あり）'], ['notattend', '参加確認がまだの人'],
   ];
 
   function mailMatches(r, f, noWd) {
@@ -2040,7 +2045,7 @@
       case 'adm-sample':
         modal({
           title: 'サンプル選手を追加', icon: '🧪',
-          html: '<p>テスト用に、参加・支払済みでくじ番号付きのサンプル選手 18 名を「参加者」シートに追加します。</p><p class="small muted">本番の大会では使わないでください。</p>',
+          html: '<p>テスト用に、参加確認・支払確認済みでくじ番号付きのサンプル選手 18 名を「参加者」シートに追加します。</p><p class="small muted">本番の大会では使わないでください。</p>',
           buttons: [{ label: 'やめる', value: false, cls: 'ghost' }, { label: '追加する', value: true, cls: 'primary' }],
         }).then(function (ok) {
           if (ok) adminCall('adminAddSamplePlayers', 18).then(function () { toast('サンプル選手を追加しました'); return adminReload(); }).catch(function () {});
@@ -2322,7 +2327,7 @@
         adminCall('adminAddPlayer', n, lg).then(function (r) {
           S.leagues = {};
           loadBoot(true).catch(function () {});
-          toast(withTeam(r.name, r.team) + ' さんをリーグ' + r.league + 'に追加しました（' + r.added + '試合）');
+          toast(withTeam(r.name, r.team) + ' さんをリーグ' + r.league + 'に追加しました（' + r.added + '試合）' + (r.seedWarning ? ' ※' + r.seedWarning : ''));
           return adminReload();
         }).catch(function () {});
         break;

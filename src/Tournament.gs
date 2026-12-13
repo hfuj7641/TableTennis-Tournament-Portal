@@ -2,7 +2,7 @@
  * 上位・下位トーナメント
  *
  * - リーグ戦の結果から、上位（各リーグ上位 advanceCount 名）・下位（それ以外）のトーナメントを作る
- * - シード順: リーグ内順位 → 勝率 → セット率 → 獲得セット数（完全に同じならランダム）
+ * - シード順: ★シード選手（参加者シートでチェック）を先頭に、リーグ内順位 → 勝率 → セット率 → 獲得セット数（完全に同じならランダム）
  * - シード順に標準的な位置へ配置（上位シードほど不戦勝になる）。1回戦で同じリーグの選手が当たる場合は入れ替える
  * - 台の数を設定し、対戦相手が決まった試合に空いている台を自動で割り当てる（上位・下位の残り試合数に比例して配分）
  * - 結果を保存すると勝者が次の試合へ進み、空いた台に次の試合が入る
@@ -69,12 +69,15 @@ function roundName_(R, r, pos) {
 
 /**
  * シード順に並べる。
- * entries: [{ num, name, team, league, rank, wins, played, setsWon, setsLost, ratioInf }]
+ * entries: [{ num, name, team, league, rank, wins, played, setsWon, setsLost, ratioInf, star }]
+ * star（「参加者」シートでシード選手にチェック）の選手を先頭にする。
+ * → 標準的なシード配置で山の端に分かれて入る（2名なら決勝まで、4名なら準決勝まで当たらない）。
+ * シード選手どうし・それ以外どうしの順番は、リーグ内順位 → 勝率 → セット率 → 獲得セット数。
  */
 function seedPlayers_(entries) {
   const list = shuffle_(entries); // 完全に同じ成績のときはランダム
   list.sort(function (x, y) {
-    return (x.rank - y.rank) || recordCompare_(x, y);
+    return ((y.star ? 1 : 0) - (x.star ? 1 : 0)) || (x.rank - y.rank) || recordCompare_(x, y);
   });
   list.forEach(function (e, i) { e.seed = i + 1; });
   return list;
@@ -95,6 +98,7 @@ function placeSlots_(seeded, B) {
       const i = slots[k].seed > slots[k + 1].seed ? k : k + 1; // 下位シード側を動かす
       for (let j = 0; j < B; j++) {
         if (j === k || j === k + 1 || !slots[j] || slots[j].rank !== slots[i].rank) continue;
+        if (!!slots[j].star !== !!slots[i].star) continue; // シード選手の位置は動かさない
         const t = slots[i]; slots[i] = slots[j]; slots[j] = t;
         if (!conflict(k) && !conflict(j)) break;
         slots[j] = slots[i]; slots[i] = t; // 戻す
@@ -613,10 +617,11 @@ function planBrackets_(settings) {
 
   const upper = [];
   const lower = [];
+  const STAR = seedSet_();
   snap.leagueList.forEach(function (no) {
     snap.leagues[no].standings.forEach(function (s, i) {
       const e = {
-        num: s.num, name: s.name, team: s.team, league: no, rank: i + 1,
+        num: s.num, name: s.name, team: s.team, league: no, rank: i + 1, star: !!STAR[s.num],
         wins: s.wins, played: s.played, setsWon: s.setsWon, setsLost: s.setsLost, ratioInf: s.ratioInf,
       };
       (i < settings.advanceCount ? upper : lower).push(e);
@@ -638,7 +643,7 @@ function planBrackets_(settings) {
     summary[key] = {
       count: seeded.length, size: B, byes: B - seeded.length,
       seeds: seeded.map(function (e) {
-        return { seed: e.seed, num: e.num, name: e.name, team: e.team, league: e.league, rank: e.rank, wins: e.wins, losses: e.played - e.wins, setsWon: e.setsWon, setsLost: e.setsLost, ratioInf: e.ratioInf };
+        return { seed: e.seed, star: e.star, num: e.num, name: e.name, team: e.team, league: e.league, rank: e.rank, wins: e.wins, losses: e.played - e.wins, setsWon: e.setsWon, setsLost: e.setsLost, ratioInf: e.ratioInf };
       }),
     };
   });

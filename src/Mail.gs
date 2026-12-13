@@ -54,7 +54,7 @@ function readPlayerEmails_() {
     out.push({
       row: p.row, name: p.name, team: p.team, email: email, valid: isEmail_(email),
       attend: p.attend, paid: p.paid, withdrawn: p.withdrawn, num: p.num,
-      eligible: p.attend && p.paid && p.num != null,
+      eligible: isEntrant_(p) && p.num != null,
     });
   });
   return out;

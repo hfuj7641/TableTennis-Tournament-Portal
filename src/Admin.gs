@@ -23,7 +23,7 @@ function adminGetData(tid, pw, autoAdded) {
   const settings = checkAdmin_(pw);
   if (!autoAdded) autoAdded = autoAssignLatePlayers_().added;
   // 列を追加したら表示データを作り直す
-  if (ensureWithdrawColumn_() | ensureGradeColumn_() | ensureEmailColumn_()) clearCache_();
+  if (ensureWithdrawColumn_() | ensureSeedColumn_() | ensureGradeColumn_() | ensureEmailColumn_()) clearCache_();
   syncWithdrawals_();
   const players = readPlayers_();
   const leagueRows = readLeagueRows_();
@@ -48,11 +48,13 @@ function adminGetData(tid, pw, autoAdded) {
       attend: players.filter(function (p) { return p.attend; }).length,
       paid: players.filter(function (p) { return p.paid; }).length,
       attendPaid: players.filter(function (p) { return p.attend && p.paid; }).length,
+      seeds: elig.filter(function (p) { return p.seed; }).length,
       eligible: elig.length,
     },
     withdrawn: players.filter(function (p) { return p.withdrawn; }).map(pick_),
     attendNotPaid: players.filter(function (p) { return p.attend && !p.paid; }).map(pick_),
-    missingNumber: players.filter(function (p) { return p.attend && p.paid && p.num == null; }).map(pick_),
+    missingNumber: players.filter(function (p) { return isEntrant_(p) && p.num == null; }).map(pick_),
+    seedPlayers: players.filter(function (p) { return isEntrant_(p) && p.seed; }).map(pick_),
     duplicates: duplicateNumbers_(players),
     leagues: Object.keys(leagueNos).map(Number).sort(function (a, b) { return a - b; }).map(function (no) {
       const ms = matches.filter(function (m) { return m.league === no; });
@@ -253,7 +255,8 @@ function newMatchRow_(league, no, a, b, bestOf) {
 
 /**
  * リーグ戦を作成する。
- * 参加確認・支払確認済みでくじ番号のある選手を、ランダムに leagueCount 個のリーグへ振り分ける。
+ * 参加確認済みでくじ番号のある選手を、ランダムに leagueCount 個のリーグへ振り分ける（支払確認は不要）。
+ * シード選手は同じリーグにならないように振り分ける（シード選手がリーグ数より多い場合はできるだけ均等に）。
  */
 function createLeagues_(settings, force) {
   const lock = LockService.getScriptLock();
@@ -261,7 +264,7 @@ function createLeagues_(settings, force) {
   try {
     validateSettings_(settings);
     const L = settings.leagueCount;
-    assignMissingNumbersCore_(); // 参加・支払済みでくじ番号が空欄の選手にも番号を付けて対象に含める
+    assignMissingNumbersCore_(); // 参加確認済みでくじ番号が空欄の選手にも番号を付けて対象に含める
     const players = readPlayers_();
     const dup = duplicateNumbers_(players);
     if (dup.length) {
@@ -291,7 +294,7 @@ function createLeagues_(settings, force) {
       pairs.forEach(function (pr, i) {
         matchValues.push(newMatchRow_(no, i + 1, byNum[pr[0]], byNum[pr[1]], settings.leagueSets));
       });
-      summary.push({ league: no, count: g.length, matches: pairs.length, players: g.map(function (p) { return p.num + ' ' + p.name + (p.team ? '（' + p.team + '）' : ''); }) });
+      summary.push({ league: no, count: g.length, matches: pairs.length, players: g.map(function (p) { return p.num + ' ' + p.name + (p.team ? '（' + p.team + '）' : '') + (p.seed ? ' ★シード' : ''); }) });
     });
 
     // リーグシート
@@ -331,7 +334,7 @@ function writePlayerLeagueColumn_(leagueValues) {
   const col = sh.getRange(2, c.league + 1, last - 1, 1).getValues();
   for (let i = 0; i < col.length; i++) col[i][0] = '';
   players.forEach(function (p) {
-    if (p.attend && p.paid && p.num != null && byNum[p.num] !== undefined) col[p.row - 2][0] = byNum[p.num];
+    if (isEntrant_(p) && p.num != null && byNum[p.num] !== undefined) col[p.row - 2][0] = byNum[p.num];
   });
   sh.getRange(2, c.league + 1, last - 1, 1).setValues(col);
 }
@@ -381,10 +384,16 @@ function addPlayerToLeague_(num, leagueNo) {
   try {
     const settings = getSettings_();
     const p = eligiblePlayers_(readPlayers_()).filter(function (x) { return x.num === num; })[0];
-    if (!p) throw new Error('くじ番号 ' + num + ' の参加・支払済み選手が見つかりません。');
+    if (!p) throw new Error('くじ番号 ' + num + ' の参加確認済み選手が見つかりません。');
+    let seedWarning = '';
+    if (p.seed) {
+      const S = seedSet_();
+      const others = readLeagueRows_().filter(function (r) { return r.league === leagueNo && S[r.num]; });
+      if (others.length) seedWarning = 'リーグ' + leagueNo + 'には既にシード選手（' + others.map(function (r) { return r.name; }).join('、') + '）がいます。';
+    }
     const added = addPlayerCore_(p, leagueNo, settings);
     refreshAfterLeagueChange_(settings);
-    return { ok: true, name: p.name, team: p.team, league: leagueNo, added: added };
+    return { ok: true, name: p.name, team: p.team, league: leagueNo, added: added, seedWarning: seedWarning };
   } finally {
     lock.releaseLock();
   }
@@ -395,7 +404,7 @@ function addPlayerToLeague_(num, leagueNo) {
 /* ------------------------------------------------------------------ */
 
 /**
- * リーグ作成後に「参加確認・支払確認」が付いたのに、まだリーグに入っていない選手。
+ * リーグ作成後に「参加確認」が付いたのに、まだリーグに入っていない選手（支払確認は不要）。
  * くじ番号が空欄の選手も含む（自動で番号を付ける）。
  */
 function lateCandidates_(players, leagueRows) {
@@ -403,7 +412,7 @@ function lateCandidates_(players, leagueRows) {
   const assigned = {};
   leagueRows.forEach(function (r) { assigned[r.num] = true; });
   return players.filter(function (p) {
-    if (!p.attend || !p.paid) return false;
+    if (!isEntrant_(p)) return false;
     if (p.num == null) return String(p.rawNum == null ? '' : p.rawNum).trim() === '';
     return !assigned[p.num];
   });
@@ -412,6 +421,7 @@ function lateCandidates_(players, leagueRows) {
 /**
  * 遅れて来た選手を、人数の少ないリーグへ自動で追加する。
  * （人数が同じリーグが複数あるときはその中からランダム）
+ * シード選手は、シード選手のいないリーグ（いなければシード選手が最も少ないリーグ）の中で人数の少ないリーグへ入れる。
  * 戻り値: { added: [{ name, num, league, matches }], snap }
  */
 function autoAssignLatePlayers_() {
@@ -433,10 +443,19 @@ function autoAssignLatePlayers_() {
     if (!cands.length) return { added: [] };
 
     const added = [];
+    const S = seedSet_(players);
     cands.forEach(function (p) {
       const counts = {};
-      leagueRows.forEach(function (r) { counts[r.league] = (counts[r.league] || 0) + 1; });
-      const nos = Object.keys(counts).map(Number);
+      const seeds = {};
+      leagueRows.forEach(function (r) {
+        counts[r.league] = (counts[r.league] || 0) + 1;
+        seeds[r.league] = (seeds[r.league] || 0) + (S[r.num] ? 1 : 0);
+      });
+      let nos = Object.keys(counts).map(Number);
+      if (p.seed) {
+        const minSeed = Math.min.apply(null, nos.map(function (n) { return seeds[n]; }));
+        nos = nos.filter(function (n) { return seeds[n] === minSeed; });
+      }
       const min = Math.min.apply(null, nos.map(function (n) { return counts[n]; }));
       const choices = nos.filter(function (n) { return counts[n] === min; });
       const leagueNo = choices[Math.floor(Math.random() * choices.length)];

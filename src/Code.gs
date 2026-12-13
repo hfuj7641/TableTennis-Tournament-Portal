@@ -18,7 +18,7 @@ const STATUS = {
 };
 
 /** 画面の下に表示するバージョン（デプロイが更新されているかの確認用） */
-const APP_VERSION = '4.13（同時入力の安全性の強化）';
+const APP_VERSION = '4.14（参加確認だけでリーグに入る・シード選手）';
 
 /** 1試合で記録できる最大セット数（7セットマッチまで対応） */
 const MAX_SETS = 7;
@@ -97,7 +97,7 @@ function onOpen() {
     .addItem('初期セットアップ（シート作成）', 'menuSetup')
     .addItem('テスト用のサンプル選手を追加', 'menuAddSamplePlayers')
     .addSeparator()
-    .addItem('くじ番号を自動割当（参加・支払済みで未記入の選手）', 'menuAutoAssign')
+    .addItem('くじ番号を自動割当（参加確認済みで未記入の選手）', 'menuAutoAssign')
     .addItem('リーグ戦作成', 'menuCreateLeagues')
     .addSeparator()
     .addItem('順位シートを更新', 'menuExportStandings')
@@ -150,7 +150,7 @@ function menuCreateLeagues() {
   const r = ui.alert(
     'リーグ戦作成',
     '「設定」シートの内容（リーグ数: ' + s.leagueCount + '、リーグ戦: ' + s.leagueSets + 'セットマッチ）で、' +
-      '参加・支払済みでくじ番号のある選手をランダムにリーグへ振り分けます。\nよろしいですか？',
+      '参加確認済みでくじ番号のある選手をランダムにリーグへ振り分けます（シード選手は別々のリーグ）。\nよろしいですか？',
     ui.ButtonSet.OK_CANCEL
   );
   if (r !== ui.Button.OK) return;

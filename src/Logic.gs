@@ -28,17 +28,31 @@ function leagueSizes_(n, L) {
   return out;
 }
 
-/** 選手をランダムに L 個のリーグに振り分ける。各リーグ内はくじ番号順。 */
+/**
+ * 選手をランダムに L 個のリーグに振り分ける。各リーグ内はくじ番号順。
+ * シード選手（p.seed）は先に1リーグ1名ずつ入れる（リーグ数より多いときは2巡目、3巡目…とできるだけ均等に）。
+ * 人数が1名多いリーグがどれになるかもランダム。
+ */
 function distributeToLeagues_(players, L) {
-  const shuffled = shuffle_(players);
-  const sizes = leagueSizes_(shuffled.length, L);
-  const out = [];
-  let k = 0;
-  sizes.forEach(function (sz) {
-    out.push(shuffled.slice(k, k + sz).sort(function (a, b) { return a.num - b.num; }));
-    k += sz;
+  const sizes = shuffle_(leagueSizes_(players.length, L));
+  const groups = sizes.map(function () { return []; });
+  const seeds = shuffle_(players.filter(function (p) { return p.seed; }));
+  const others = shuffle_(players.filter(function (p) { return !p.seed; }));
+  seeds.forEach(function (p) {
+    // シード選手が最も少なく、まだ空きのあるリーグ（同じならランダム）
+    let best = null;
+    shuffle_(groups.map(function (_, i) { return i; })).forEach(function (i) {
+      if (groups[i].length >= sizes[i]) return;
+      const n = groups[i].length;
+      if (best === null || n < groups[best].length) best = i;
+    });
+    groups[best].push(p);
   });
-  return out;
+  let k = 0;
+  groups.forEach(function (g, i) {
+    while (g.length < sizes[i]) g.push(others[k++]);
+  });
+  return groups.map(function (g) { return g.sort(function (a, b) { return a.num - b.num; }); });
 }
 
 /**
