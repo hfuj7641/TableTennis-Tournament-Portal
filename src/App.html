@@ -145,6 +145,12 @@
     if (noDeuce) return w === 11 && l <= 10;
     return (w === 11 && l <= 9) || (w > 11 && w - l === 2);
   }
+  /** 通常のデュース（10-10以降は2点差）で決着した得点か（12-10、13-11 など） */
+  function isDeuceScore(x, y) {
+    var w = Math.max(x, y), l = Math.min(x, y);
+    return w > 11 && w - l === 2;
+  }
+  var DEUCE_NEXT = '次のセット以降は<b>デュースなしの11点先取</b>（10-10になったら次の1点で決着）で行ってください。';
   function gameRuleText(noDeuce) {
     return noDeuce ? '11点先取・デュースなし（10-10の次の1点で決着）' : '11点先取・10-10以降は2点差';
   }
@@ -820,7 +826,7 @@
         '<input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" data-set="' + i + '" data-side="1" value="' + esc(E.sets[i][1]) + '" aria-label="第' + (i + 1) + 'セット ' + esc(m.n2) + '">' +
         '<span class="mk"></span></div>';
     }
-    html += '<div class="calc" id="calc"></div></div>';
+    html += '<div class="calc" id="calc"></div><div id="deuce-note"></div></div>';
     html += '<p class="small muted">試合の途中でも保存できます（途中経過として記録されます）。</p>';
     html += '<div class="entry-actions"><button class="btn" data-act="back" data-to="' + ctx.back.view + '" data-p="' + backP + '">キャンセル</button>' +
       '<button class="btn accent" data-act="save">💾 保存</button></div>';
@@ -855,6 +861,7 @@
     var n = need(bo);
     var errors = [];
     var warnings = [];
+    var deuceSets = []; // デュースなしの設定なのに、デュースで進めた（12-10 など）セット
     var sets = [];
     var a = 0, b = 0;
     var gap = false;
@@ -867,11 +874,12 @@
       if (gap) { errors.push('第' + (i + 1) + 'セット: 前のセットが空欄です。第1セットから順に入力してください'); continue; }
       if (a >= n || b >= n) { errors.push('第' + (i + 1) + 'セット: すでに勝敗が決まっています（' + n + 'セット先取）。このセットは不要です'); continue; }
       if (xi === yi) { errors.push('第' + (i + 1) + 'セット: 同点（' + xi + '-' + yi + '）になっています'); continue; }
-      if (!validGame(xi, yi, E.noDeuce)) warnings.push('第' + (i + 1) + 'セット（' + xi + '-' + yi + '）: ' + gameRuleText(E.noDeuce) + 'のルールに合いません');
+      if (E.noDeuce && isDeuceScore(xi, yi)) deuceSets.push('第' + (i + 1) + 'セット（' + xi + '-' + yi + '）');
+      else if (!validGame(xi, yi, E.noDeuce)) warnings.push('第' + (i + 1) + 'セット（' + xi + '-' + yi + '）: ' + gameRuleText(E.noDeuce) + 'のルールに合いません');
       if (xi > yi) a++; else b++;
       sets.push([xi, yi]);
     }
-    return { sets: sets, a: a, b: b, n: n, errors: errors, warnings: warnings, winner: a >= n ? 1 : b >= n ? 2 : 0 };
+    return { sets: sets, a: a, b: b, n: n, errors: errors, warnings: warnings, deuceSets: deuceSets, winner: a >= n ? 1 : b >= n ? 2 : 0 };
   }
 
   function updateCalc(m) {
@@ -884,6 +892,10 @@
       inputs[0].classList.toggle('won', filled && x > y);
       inputs[1].classList.toggle('won', filled && y > x);
       rows[i].querySelector('.mk').textContent = filled && x !== y && !validGame(x, y, S.entry && S.entry.noDeuce) ? '⚠️' : '';
+    }
+    var dn = document.getElementById('deuce-note');
+    if (dn) {
+      dn.innerHTML = r.deuceSets.length ? '<div class="notice warn" style="margin:10px 0 0">⚠️ ' + esc(r.deuceSets.join('、')) + ' はデュースで進めたようです（リーグ戦はデュースなしの設定です）。この得点のまま保存できます。<br>' + DEUCE_NEXT + '</div>' : '';
     }
     var calc = document.getElementById('calc');
     if (!calc) return;
@@ -927,8 +939,19 @@
     }
 
     var chain = Promise.resolve(true);
-    if (r.warnings.length) {
+    if (r.deuceSets.length) {
       chain = chain.then(function () {
+        return modal({
+          title: 'デュースで進めたセットがあります', icon: '⚠️',
+          html: '<p>リーグ戦は<b>デュースなし（11点先取）</b>の設定ですが、次のセットはデュースで進めたようです。</p><ul>' + r.deuceSets.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>' +
+            '<p>この得点のまま保存できます（勝敗もこの得点で計算します）。</p><p class="notice warn" style="margin:8px 0 0">' + DEUCE_NEXT + '</p>',
+          buttons: [{ label: '入力に戻る', value: false, cls: 'ghost' }, { label: 'このまま保存する', value: true, cls: 'primary' }],
+        });
+      });
+    }
+    if (r.warnings.length) {
+      chain = chain.then(function (ok) {
+        if (!ok) return false;
         return modal({
           title: '得点を確認してください', icon: '⚠️',
           html: '<p>卓球のルール上ありえない得点があります。入力ミスではありませんか？</p><ul>' + r.warnings.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>',
