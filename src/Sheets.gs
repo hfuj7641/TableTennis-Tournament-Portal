@@ -353,11 +353,27 @@ function ensureSeedColumn_() {
   const sh = sheet_(SHEET.PLAYERS);
   const c = playerColumns_(sh);
   const rule = SpreadsheetApp.newDataValidation().requireCheckbox().build();
-  if (c.seed >= 0) return false;
+  if (c.seed >= 0) {
+    // 見出しだけある場合（新規作成時は見出しをまとめて書くため）はチェックボックスにする
+    const col = c.seed + 1;
+    if (hasCheckbox_(sh, col)) return false;
+    sh.getRange(2, col, Math.max(500, sh.getLastRow() + 100), 1).setDataValidation(rule);
+    return true;
+  }
   const col = Math.max(sh.getLastColumn(), 1) + 1;
   sh.getRange(1, col).setValue('シード選手').setFontWeight('bold').setBackground('#fff8d6');
   sh.getRange(2, col, 500, 1).setDataValidation(rule);
   return true;
+}
+
+/** 2行目のセルがチェックボックスになっているか */
+function hasCheckbox_(sh, col) {
+  try {
+    const dv = sh.getRange(2, col).getDataValidation();
+    return !!dv && dv.getCriteriaType && dv.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.CHECKBOX;
+  } catch (err) {
+    return false;
+  }
 }
 
 function ensureWithdrawColumn_() {
