@@ -622,6 +622,12 @@
 
   /* ----- standings ----- */
 
+  /** 表の名前セル: 1行目に名前、2行目に所属・学年（小さい字）。横幅を取らないように */
+  function nameCell(num, name, team) {
+    return '<td class="name"><div class="nc"><span class="num">' + num + '</span><span class="nt"><span class="nm">' + esc(name) + '</span>' +
+      (team ? '<span class="tm">' + esc(team) + '</span>' : '') + '</span></div></td>';
+  }
+
   function renderStandings(L) {
     var html = topbar('リーグ ' + L.no + '　結果', 'league', { league: L.no, focus: S.params.focus || null });
     html += '<div class="wrap">';
@@ -630,13 +636,13 @@
       '<span style="flex:1"></span><button class="icon-btn" data-act="refresh" title="更新">🔄</button></div>';
 
     // 順位表
-    html += '<div class="section-title">順位</div><div class="table-wrap"><table><thead><tr>' +
+    html += '<div class="section-title">順位</div><div class="table-wrap"><table class="stand"><thead><tr>' +
       '<th>順位</th><th class="name">選手</th><th>勝敗</th><th>勝率</th><th>セット</th><th>セット率</th><th>得失点</th><th>進出</th></tr></thead><tbody>';
     L.standings.forEach(function (s) {
       var adv = s.advance === 'upper';
       html += '<tr class="' + (adv ? 'adv' : '') + '">' +
         '<td class="rank rank-' + s.rank + '">' + s.rank + (s.tied ? '<span class="small muted">=</span>' : '') + '</td>' +
-        '<td class="name"><span class="num" style="margin-right:6px">' + s.num + '</span>' + esc(s.label || s.name) + '</td>' +
+        nameCell(s.num, s.name, s.team) +
         '<td>' + s.wins + '勝' + s.losses + '敗</td>' +
         '<td>' + fmtRate(s) + '</td>' +
         '<td>' + s.setsWon + '-' + s.setsLost + '</td>' +
@@ -652,7 +658,7 @@
     L.players.forEach(function (p) { html += '<th><span class="num">' + p.num + '</span></th>'; });
     html += '</tr></thead><tbody>';
     L.players.forEach(function (row) {
-      html += '<tr><td class="name"><span class="num" style="margin-right:6px">' + row.num + '</span>' + esc(row.label || row.name) + '</td>';
+      html += '<tr>' + nameCell(row.num, row.name, row.team);
       L.players.forEach(function (col) {
         if (row.num === col.num) { html += '<td class="cell self"></td>'; return; }
         var m = null;

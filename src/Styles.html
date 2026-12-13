@@ -163,6 +163,25 @@
   tr.adv td { background: #fffbea; }
   tr.adv td.name { background: #fffbea; }
   .cross td.cell { min-width: 58px; padding: 0; }
+  /* 表の名前セル（名前と所属・学年を2行に） */
+  td.name .nc { display: flex; align-items: center; gap: 6px; }
+  td.name .nt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  td.name .nm { font-weight: 700; }
+  td.name .tm { font-size: 11px; color: var(--muted); }
+  td.name, th.name { box-shadow: 1px 0 0 var(--line); }
+  /* スマホ縦画面: 固定する名前の列を細く・字を小さくして、結果の列が見えるように */
+  @media (max-width: 600px) {
+    .stand, .cross { font-size: 12px; }
+    .stand th, .stand td, .cross th, .cross td { padding: 6px 5px; }
+    .stand td.name, .cross td.name { white-space: normal; max-width: 8.5em; min-width: 6.5em; }
+    .stand td.name .nm, .cross td.name .nm { white-space: nowrap; }
+    .stand td.name { min-width: 8.5em; }
+    .stand td.name .tm, .cross td.name .tm { font-size: 10px; word-break: break-all; }
+    .stand td.name .num, .cross td.name .num { min-width: 22px; height: 22px; padding: 0 4px; font-size: 11px; flex: none; }
+    .stand .rank { font-size: 14px; }
+    .cross td.cell { min-width: 46px; }
+    .cross td.cell button { min-height: 40px; padding: 4px 2px; }
+  }
   .cross td.cell button { width: 100%; height: 100%; min-height: 44px; border: 0; background: transparent; font-weight: 800; padding: 6px 4px; }
   .cross td.self { background: repeating-linear-gradient(45deg, #f1f3f6, #f1f3f6 6px, #e7eaef 6px, #e7eaef 12px); }
   .cross .w { color: var(--ok); }
