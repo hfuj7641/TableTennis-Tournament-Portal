@@ -1660,8 +1660,8 @@
       html += '<div class="section-title">トーナメント作成</div><div class="card">' +
         '<p class="small" style="margin-top:0">各リーグの上位 <b>' + s.advanceCount + '名</b> が上位トーナメント、それ以外が下位トーナメントです。' +
         'シードは「リーグ内順位 → 勝率 → セット率 → 獲得セット数」で決め、上位シードほど1回戦が不戦勝になります。1回戦で同じリーグの選手どうしが当たらないように配置します。台は <b>' + s.tableCount + '台</b> を上位・下位で共用します。</p>' +
-        '<div class="notice warn" style="margin-top:0">🏃 途中で帰る選手がいる場合は、「参加者」シートの「<b>棄権</b>」列にチェックを入れてください。トーナメントでは名前に取り消し線が付き、試合は<b>不戦敗</b>（相手の不戦勝）になります。チェックを外すと、次の試合が始まっていなければ元に戻ります。' +
-          (A.withdrawn && A.withdrawn.length ? '<br>現在の棄権: <b>' + A.withdrawn.map(function (p) { return esc(withTeam(p.name, p.team)); }).join('、') + '</b>' : '') + '</div>' +
+        '<div class="notice warn" style="margin-top:0">🏃 途中で帰る選手がいる場合は、「参加者」シートの「<b>トーナメント棄権</b>」列にチェックを入れてください（リーグ戦の試合には影響しません）。トーナメントでは名前に取り消し線が付き、試合は<b>不戦敗</b>（相手の不戦勝）になります。チェックを外すと、次の試合が始まっていなければ元に戻ります。' +
+          (A.withdrawn && A.withdrawn.length ? '<br>現在のトーナメント棄権: <b>' + A.withdrawn.map(function (p) { return esc(withTeam(p.name, p.team)); }).join('、') + '</b>' : '') + '</div>' +
         (A.tour ? '<div class="notice info">作成済み: 上位 ' + A.tour.upper.players + '名（' + A.tour.upper.done + '/' + A.tour.upper.total + '試合）・下位 ' + A.tour.lower.players + '名（' + A.tour.lower.done + '/' + A.tour.lower.total + '試合）</div>' : '') +
         '<div class="league-status">' + A.leagues.map(function (l) {
           var ok = l.total > 0 && l.done === l.total;
@@ -1849,7 +1849,7 @@
       '<div class="form-row"><label>絞り込み</label><select id="mail-filter">' + MAIL_FILTERS.map(function (f) {
         return '<option value="' + f[0] + '"' + (M.filter === f[0] ? ' selected' : '') + '>' + esc(f[1]) + '</option>';
       }).join('') + '</select></div>' +
-      '<label class="chkline"><input type="checkbox" id="mail-nowd"' + (M.noWd ? ' checked' : '') + '> 棄権の人を除く</label>' +
+      '<label class="chkline"><input type="checkbox" id="mail-nowd"' + (M.noWd ? ' checked' : '') + '> トーナメント棄権の人を除く</label>' +
       '<div class="mail-summary"><b>' + sel.length + '</b> 件に送信（' + sel.reduce(function (n, x) { return n + x.names.length; }, 0) + '名分）' +
       '<span style="flex:1"></span><button class="btn ghost" data-act="mail-all" style="min-height:auto;padding:4px 10px">' + (sel.length === g.list.length ? '選択をすべて外す' : 'すべて選択') + '</button></div>' +
       '<div class="mail-list">' + (g.list.length ? g.list.map(function (x) {

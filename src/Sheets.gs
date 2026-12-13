@@ -25,7 +25,7 @@ const SETTING_DEFS = [
 ];
 
 // 「メールアドレス」は管理者用（Web には表示しない・送らない）
-const PLAYER_HEADERS = ['名前', '所属', '学年', '参加確認', '支払確認', 'くじ番号', 'リーグ', '備考', '棄権', 'シード選手', 'メールアドレス'];
+const PLAYER_HEADERS = ['名前', '所属', '学年', '参加確認', '支払確認', 'くじ番号', 'リーグ', '備考', 'トーナメント棄権', 'シード選手', 'メールアドレス'];
 const LEAGUE_HEADERS = ['リーグ', 'くじ番号', '名前', '所属'];
 const STANDING_HEADERS = ['リーグ', '順位', 'くじ番号', '名前', '所属', '試合数', '勝', '敗', '勝率', '獲得セット', '失セット', 'セット率', '得点', '失点', '進出先', '状態'];
 
@@ -238,7 +238,7 @@ function playerColumns_(sh) {
     num: find(['くじ番号', '番号', 'くじ']),
     league: find(['リーグ']),
     note: find(['備考']),
-    withdrawn: find(['棄権', '途中帰宅', '帰宅']),
+    withdrawn: find(['トーナメント棄権', '棄権', '途中帰宅', '帰宅']),
     seed: find(['シード選手', 'シード']),
   };
   const missing = [];
@@ -293,7 +293,7 @@ function readPlayers_() {
 }
 
 /**
- * 「参加者」シートに「棄権」列（チェックボックス）が無ければ追加する。
+ * 「参加者」シートに「トーナメント棄権」列（チェックボックス）が無ければ追加する（旧名「棄権」は改名する）。
  * 途中で帰った選手にチェックを入れると、トーナメントの試合が不戦敗になる。
  */
 /** 学年の表示（数字だけなら「2年」のように「年」を付ける。全角数字も可） */
@@ -365,6 +365,10 @@ function ensureWithdrawColumn_() {
   const c = playerColumns_(sh);
   const rule = SpreadsheetApp.newDataValidation().requireCheckbox().build();
   if (c.withdrawn >= 0) {
+    // 旧バージョンの見出し「棄権」は、トーナメントだけの棄権だと分かるように「トーナメント棄権」に変える
+    let renamed = false;
+    const head = sh.getRange(1, c.withdrawn + 1);
+    if (String(head.getValue()).trim() === '棄権') { head.setValue('トーナメント棄権'); renamed = true; }
     // 列はあるがチェックボックスになっていない場合（見出しだけ作られたシートなど）はチェックボックスにする
     const col = c.withdrawn + 1;
     let has = false;
@@ -378,10 +382,10 @@ function ensureWithdrawColumn_() {
       sh.getRange(2, col, Math.max(500, sh.getLastRow() + 100), 1).setDataValidation(rule);
       return true;
     }
-    return false;
+    return renamed;
   }
   const col = Math.max(sh.getLastColumn(), 1) + 1;
-  sh.getRange(1, col).setValue('棄権').setFontWeight('bold').setBackground('#fdecec');
+  sh.getRange(1, col).setValue('トーナメント棄権').setFontWeight('bold').setBackground('#fdecec');
   sh.getRange(2, col, 500, 1).setDataValidation(rule);
   return true;
 }
