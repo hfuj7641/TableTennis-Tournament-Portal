@@ -23,7 +23,7 @@ function adminGetData(tid, pw, autoAdded) {
   const settings = checkAdmin_(pw);
   if (!autoAdded) autoAdded = autoAssignLatePlayers_().added;
   // 列を追加したら表示データを作り直す
-  if (ensureWithdrawColumn_() | ensureSeedColumn_() | ensureAfternoonColumn_() | ensureGradeColumn_() | ensureEmailColumn_()) clearCache_();
+  if (ensureWithdrawColumn_() | ensureSeedColumn_() | ensureAfternoonColumn_() | ensureClosingColumn_() | ensureGradeColumn_() | ensureEmailColumn_()) clearCache_();
   syncWithdrawals_();
   const players = readPlayers_();
   const leagueRows = readLeagueRows_();
