@@ -76,6 +76,16 @@ function buildSnapshot_(opt) {
       if (m.p2) tourOf[m.p2] = m.type;
     });
     bootPlayers.forEach(function (p) { p.tour = tourOf[p.num] || ''; });
+    // 午後から参加（リーグ戦に入っていない）でトーナメントに入った選手も、名前で探せるようにする
+    const listed = {};
+    bootPlayers.forEach(function (p) { listed[p.num] = true; });
+    players.forEach(function (p) {
+      if (p.num != null && tourOf[p.num] && !listed[p.num]) {
+        listed[p.num] = true;
+        bootPlayers.push({ num: p.num, name: p.name, team: p.team, league: null, afternoon: true, withdrawn: !!p.withdrawn, tour: tourOf[p.num] });
+      }
+    });
+    bootPlayers.sort(function (a, b) { return a.num - b.num; });
   }
   const tourSummary = function (b) {
     return b ? { players: b.players, total: b.total, done: b.done, champion: b.champion, bestOf: b.bestOf } : null;

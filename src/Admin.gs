@@ -23,7 +23,7 @@ function adminGetData(tid, pw, autoAdded) {
   const settings = checkAdmin_(pw);
   if (!autoAdded) autoAdded = autoAssignLatePlayers_().added;
   // 列を追加したら表示データを作り直す
-  if (ensureWithdrawColumn_() | ensureSeedColumn_() | ensureGradeColumn_() | ensureEmailColumn_()) clearCache_();
+  if (ensureWithdrawColumn_() | ensureSeedColumn_() | ensureAfternoonColumn_() | ensureGradeColumn_() | ensureEmailColumn_()) clearCache_();
   syncWithdrawals_();
   const players = readPlayers_();
   const leagueRows = readLeagueRows_();
@@ -53,7 +53,8 @@ function adminGetData(tid, pw, autoAdded) {
     },
     withdrawn: players.filter(function (p) { return p.withdrawn; }).map(pick_),
     attendNotPaid: players.filter(function (p) { return p.attend && !p.paid; }).map(pick_),
-    missingNumber: players.filter(function (p) { return isEntrant_(p) && p.num == null; }).map(pick_),
+    missingNumber: players.filter(function (p) { return isLeagueEntrant_(p) && p.num == null; }).map(pick_),
+    afternoon: players.filter(function (p) { return p.afternoon; }).map(function (p) { const o = pick_(p); o.attend = !!p.attend; return o; }),
     seedPlayers: players.filter(function (p) { return isEntrant_(p) && p.seed; }).map(pick_),
     duplicates: duplicateNumbers_(players),
     leagues: Object.keys(leagueNos).map(Number).sort(function (a, b) { return a - b; }).map(function (no) {
@@ -425,7 +426,7 @@ function lateCandidates_(players, leagueRows) {
   const assigned = {};
   leagueRows.forEach(function (r) { assigned[r.num] = true; });
   return players.filter(function (p) {
-    if (!isEntrant_(p)) return false;
+    if (!isLeagueEntrant_(p)) return false; // 午後から参加の選手はリーグに入れない
     if (p.num == null) return String(p.rawNum == null ? '' : p.rawNum).trim() === '';
     return !assigned[p.num];
   });

@@ -2,7 +2,8 @@
  * 上位・下位トーナメント
  *
  * - リーグ戦の結果から、上位（各リーグ上位 advanceCount 名）・下位（それ以外）のトーナメントを作る
- * - シード順: ★シード選手（参加者シートでチェック）を先頭に、リーグ内順位 → 勝率 → セット率 → 獲得セット数（完全に同じならランダム）
+ * - シード順: ★シード選手（参加者シートでチェック。上位トーナメントのみ）を先頭に、リーグ内順位 → 勝率 → セット率 → 獲得セット数（完全に同じならランダム）
+ * - 「午後から参加」の選手（リーグ戦なし）は下位トーナメントの最後のシード順に入る
  * - シード順に標準的な位置へ配置（上位シードほど不戦勝になる）。1回戦で同じリーグの選手が当たる場合は入れ替える
  * - 台の数を設定し、対戦相手が決まった試合に空いている台を自動で割り当てる（上位・下位の残り試合数に比例して配分）
  * - 結果を保存すると勝者が次の試合へ進み、空いた台に次の試合が入る
@@ -90,7 +91,7 @@ function placeSlots_(seeded, B) {
   // 1回戦で同じリーグの選手が当たらないよう、同じリーグ内順位の選手と入れ替える
   const conflict = function (i) {
     const a = slots[i - (i % 2)], b = slots[i - (i % 2) + 1];
-    return !!(a && b && a.league === b.league);
+    return !!(a && b && a.league != null && a.league === b.league); // 午後から参加（リーグなし）どうしは対象外
   };
   for (let pass = 0; pass < 3; pass++) {
     for (let k = 0; k < B; k += 2) {
@@ -600,7 +601,8 @@ function buildTourData_(ms, settings, byNum) {
  */
 function planBrackets_(settings) {
   validateSettings_(settings);
-  const snap = buildSnapshot_({ settings: settings });
+  const players = readPlayers_();
+  const snap = buildSnapshot_({ settings: settings, players: players });
   if (!snap.leagueList.length) throw new Error('リーグ戦がまだ作成されていません。');
 
   const reasons = [];
@@ -617,16 +619,37 @@ function planBrackets_(settings) {
 
   const upper = [];
   const lower = [];
-  const STAR = seedSet_();
+  const STAR = seedSet_(players);
+  const inLeague = {};
   snap.leagueList.forEach(function (no) {
     snap.leagues[no].standings.forEach(function (s, i) {
+      inLeague[s.num] = true;
+      const isUpper = i < settings.advanceCount;
       const e = {
-        num: s.num, name: s.name, team: s.team, league: no, rank: i + 1, star: !!STAR[s.num],
+        // シード選手の扱いは上位トーナメントに残った場合だけ（下位トーナメントでは成績どおりの順）
+        num: s.num, name: s.name, team: s.team, league: no, rank: i + 1, star: isUpper && !!STAR[s.num],
         wins: s.wins, played: s.played, setsWon: s.setsWon, setsLost: s.setsLost, ratioInf: s.ratioInf,
       };
-      (i < settings.advanceCount ? upper : lower).push(e);
+      (isUpper ? upper : lower).push(e);
     });
   });
+
+  // 午後から参加の選手（リーグ戦の結果なし）→ 下位トーナメントの最後のシード順に入れる
+  const dup = duplicateNumbers_(players);
+  if (dup.length) {
+    throw new Error('くじ番号が重複しています: ' + dup.map(function (d) { return d.num + '番（' + d.names.join('、') + '）'; }).join(' / '));
+  }
+  const pm = afternoonPlayers_(players).filter(function (p) { return !inLeague[p.num]; });
+  const pmNoNum = pm.filter(function (p) { return p.num == null; });
+  if (pmNoNum.length) reasons.push('午後から参加でくじ番号が空欄の選手: ' + pmNoNum.map(function (p) { return p.name; }).join('、') + '。くじ番号を入れてください（トーナメントには入りません）。');
+  pm.filter(function (p) { return p.num != null; }).forEach(function (p) {
+    lower.push({
+      num: p.num, name: p.name, team: p.team, league: null, rank: 999, star: false, afternoon: true,
+      wins: 0, played: 0, setsWon: 0, setsLost: 0, ratioInf: false,
+    });
+  });
+  const pmNotHere = players.filter(function (p) { return p.afternoon && !isEntrant_(p); });
+  if (pmNotHere.length) reasons.push('「午後から参加」にチェックがあり、まだ参加確認がない選手: ' + pmNotHere.map(function (p) { return p.name; }).join('、') + '。この選手はトーナメントに入りません（到着後に参加確認を付けてから作成してください）。');
 
   let ms = [];
   const summary = {};
@@ -643,7 +666,7 @@ function planBrackets_(settings) {
     summary[key] = {
       count: seeded.length, size: B, byes: B - seeded.length,
       seeds: seeded.map(function (e) {
-        return { seed: e.seed, star: e.star, num: e.num, name: e.name, team: e.team, league: e.league, rank: e.rank, wins: e.wins, losses: e.played - e.wins, setsWon: e.setsWon, setsLost: e.setsLost, ratioInf: e.ratioInf };
+        return { seed: e.seed, star: e.star, afternoon: !!e.afternoon, num: e.num, name: e.name, team: e.team, league: e.league, rank: e.rank, wins: e.wins, losses: e.played - e.wins, setsWon: e.setsWon, setsLost: e.setsLost, ratioInf: e.ratioInf };
       }),
     };
   });
@@ -659,7 +682,7 @@ function planBrackets_(settings) {
   assignTables_(ms, settings.tableCount);
 
   const byNum = {};
-  snap.boot.players.forEach(function (p) { byNum[p.num] = p; });
+  players.forEach(function (p) { if (p.num != null && !byNum[p.num]) byNum[p.num] = p; }); // 午後から参加の選手の名前も出るように
   return {
     ms: ms,
     summary: summary,
@@ -676,14 +699,32 @@ function planBrackets_(settings) {
 function tourSignature_(settings) {
   const lm = valuesToMatches_(readMatchValues_()).map(function (m) { return m.id + ':' + m.ver + ':' + m.status; }).join(',');
   const tm = readTMatches_().map(function (m) { return m.id + ':' + m.ver; }).join(',');
-  const w = Object.keys(withdrawnSet_()).sort().join(',');
-  return [settings.advanceCount, settings.upperSets, settings.lowerSets, settings.tableCount, settings.thirdPlace].join('|') + '#' + lm + '#' + tm + '#' + w;
+  const players = readPlayers_();
+  const w = Object.keys(withdrawnSet_(players)).sort().join(',');
+  // シード選手・午後から参加のチェックが変わった場合も作り直しが必要
+  const flags = players.filter(function (p) { return p.seed || p.afternoon; }).map(function (p) { return p.num + (p.seed ? 's' : '') + (p.afternoon ? 'a' + (isEntrant_(p) ? 1 : 0) : ''); }).join(',');
+  return [settings.advanceCount, settings.upperSets, settings.lowerSets, settings.tableCount, settings.thirdPlace].join('|') + '#' + lm + '#' + tm + '#' + w + '#' + flags;
 }
 
 const CACHE_KEY_PLAN = 'tourplan_v1';
 
+/** 午後から参加（参加確認あり）でくじ番号が空欄の選手に番号を付ける */
+function assignAfternoonNumbers_() {
+  const need = readPlayers_().some(function (p) { return isEntrant_(p) && p.afternoon && p.num == null && String(p.rawNum == null ? '' : p.rawNum).trim() === ''; });
+  if (!need) return;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('他の処理が実行中です。少し待ってから再度実行してください。');
+  try {
+    assignMissingNumbersCore_(function (p) { return p.afternoon; });
+    clearCache_();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 /** 作成前の確認用に組み合わせを作り、30分間保存しておく */
 function previewBrackets_(settings) {
+  assignAfternoonNumbers_();
   const plan = planBrackets_(settings);
   const id = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
   CacheService.getScriptCache().put(ck_(CACHE_KEY_PLAN), JSON.stringify({
@@ -710,6 +751,7 @@ function createBrackets_(settings, force, planId) {
         throw new Error('確認画面を開いた後に、リーグ戦の結果または設定が変わりました。もう一度「トーナメント表を確認して作成」からやり直してください。');
       }
     } else {
+      assignMissingNumbersCore_(function (p) { return p.afternoon; }); // ロック中
       plan = planBrackets_(settings);
     }
     if (plan.reasons.length && !force) return { needConfirm: true, reasons: plan.reasons };

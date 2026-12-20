@@ -28,7 +28,7 @@ const SETTING_DEFS = [
 ];
 
 // 「メールアドレス」は管理者用（Web には表示しない・送らない）
-const PLAYER_HEADERS = ['名前', '所属', '学年', '参加確認', '支払確認', 'くじ番号', 'リーグ', '備考', 'トーナメント棄権', 'シード選手', 'メールアドレス'];
+const PLAYER_HEADERS = ['名前', '所属', '学年', '参加確認', '支払確認', 'くじ番号', 'リーグ', '備考', 'トーナメント棄権', 'シード選手', '午後から参加', 'メールアドレス'];
 const LEAGUE_HEADERS = ['リーグ', 'くじ番号', '名前', '所属'];
 const STANDING_HEADERS = ['リーグ', '順位', 'くじ番号', '名前', '所属', '試合数', '勝', '敗', '勝率', '獲得セット', '失セット', 'セット率', '得点', '失点', '進出先', '状態'];
 
@@ -88,6 +88,7 @@ function setupSheets_() {
   sh.getRange(2, pc.paid + 1, 500, 1).setDataValidation(rule);
   ensureWithdrawColumn_();
   ensureSeedColumn_();
+  ensureAfternoonColumn_();
   ensureGradeColumn_();
   ensureEmailColumn_(true);
 
@@ -243,6 +244,7 @@ function playerColumns_(sh) {
     note: find(['備考']),
     withdrawn: find(['トーナメント棄権', '棄権', '途中帰宅', '帰宅']),
     seed: find(['シード選手', 'シード']),
+    afternoon: find(['午後から参加', '午後参加']),
   };
   const missing = [];
   if (c.name < 0) missing.push('名前');
@@ -287,6 +289,7 @@ function readPlayers_() {
       withdrawn: c.withdrawn >= 0 ? truthy_(r[c.withdrawn]) : false,
       paid: truthy_(r[c.paid]),
       seed: c.seed >= 0 ? truthy_(r[c.seed]) : false,
+      afternoon: c.afternoon >= 0 ? truthy_(r[c.afternoon]) : false,
       num: toNum_(r[c.num]),
       rawNum: r[c.num],
       league: c.league >= 0 ? r[c.league] : '',
@@ -353,18 +356,31 @@ function ensureGradeColumn_() {
  * チェックした選手は、リーグ戦では同じリーグにならないように、トーナメントではできるだけ離れた山に入る。
  */
 function ensureSeedColumn_() {
+  return ensureCheckboxColumn_('seed', 'シード選手', '#fff8d6');
+}
+
+/**
+ * 「参加者」シートに「午後から参加」列（チェックボックス）が無ければ追加する。
+ * チェックした選手はリーグ戦には入らず、トーナメント作成時に下位トーナメントに入る（参加確認も必要）。
+ */
+function ensureAfternoonColumn_() {
+  return ensureCheckboxColumn_('afternoon', '午後から参加', '#e8f4fd');
+}
+
+/** チェックボックスの列を用意する（見出しだけある場合はチェックボックスにする。無ければ右端に追加） */
+function ensureCheckboxColumn_(key, header, bg) {
   const sh = sheet_(SHEET.PLAYERS);
   const c = playerColumns_(sh);
   const rule = SpreadsheetApp.newDataValidation().requireCheckbox().build();
-  if (c.seed >= 0) {
+  if (c[key] >= 0) {
     // 見出しだけある場合（新規作成時は見出しをまとめて書くため）はチェックボックスにする
-    const col = c.seed + 1;
+    const col = c[key] + 1;
     if (hasCheckbox_(sh, col)) return false;
     sh.getRange(2, col, Math.max(500, sh.getLastRow() + 100), 1).setDataValidation(rule);
     return true;
   }
   const col = Math.max(sh.getLastColumn(), 1) + 1;
-  sh.getRange(1, col).setValue('シード選手').setFontWeight('bold').setBackground('#fff8d6');
+  sh.getRange(1, col).setValue(header).setFontWeight('bold').setBackground(bg);
   sh.getRange(2, col, 500, 1).setDataValidation(rule);
   return true;
 }
@@ -424,8 +440,19 @@ function isEntrant_(p) {
   return !!p.attend;
 }
 
+/** リーグ戦に入る選手か（参加確認あり・「午後から参加」ではない） */
+function isLeagueEntrant_(p) {
+  return isEntrant_(p) && !p.afternoon;
+}
+
+/** リーグ戦の対象（参加確認あり・午後から参加ではない・くじ番号あり） */
 function eligiblePlayers_(players) {
-  return players.filter(function (p) { return isEntrant_(p) && p.num != null; });
+  return players.filter(function (p) { return isLeagueEntrant_(p) && p.num != null; });
+}
+
+/** 午後から参加の選手（参加確認あり。リーグ戦に入っていない人だけがトーナメントの対象） */
+function afternoonPlayers_(players) {
+  return players.filter(function (p) { return isEntrant_(p) && p.afternoon; });
 }
 
 /** シード選手のくじ番号 → true */
@@ -438,7 +465,7 @@ function seedSet_(players) {
 /** くじ番号の重複チェック（参加確認済みの選手のみ） */
 function duplicateNumbers_(players) {
   const seen = {};
-  eligiblePlayers_(players).forEach(function (p) {
+  players.filter(function (p) { return isEntrant_(p) && p.num != null; }).forEach(function (p) { // 午後から参加の選手も含めて重複を見る
     (seen[p.num] = seen[p.num] || []).push(p.name);
   });
   return Object.keys(seen)
@@ -447,13 +474,13 @@ function duplicateNumbers_(players) {
 }
 
 /** 参加確認済みでくじ番号が空欄の選手に、未使用の番号をランダムに割り当てる（ロックは呼び出し側） */
-function assignMissingNumbersCore_() {
+function assignMissingNumbersCore_(onlyFn) {
   const sh = sheet_(SHEET.PLAYERS);
   const c = playerColumns_(sh);
   const players = readPlayers_();
   const used = {};
   players.forEach(function (p) { if (p.num != null) used[p.num] = true; });
-  const targets = players.filter(function (p) { return isEntrant_(p) && p.num == null && String(p.rawNum == null ? '' : p.rawNum).trim() === ''; });
+  const targets = players.filter(function (p) { return isEntrant_(p) && p.num == null && String(p.rawNum == null ? '' : p.rawNum).trim() === '' && (!onlyFn || onlyFn(p)); });
   const free = [];
   for (let n = 1; free.length < targets.length; n++) if (!used[n]) free.push(n);
   const picks = shuffle_(free);

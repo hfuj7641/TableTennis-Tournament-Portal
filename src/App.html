@@ -539,7 +539,9 @@
 
   function nameListHtml() {
     var q = S.search.trim().toLowerCase();
+    var tp = S.boot.hasTournament && S.phase !== 'league';
     var list = S.boot.players.filter(function (p) {
+      if (p.league == null && !(tp && p.tour)) return false; // 午後から参加（リーグ戦なし）はトーナメントの画面でだけ出す
       if (!q) return true;
       return (p.name + ' ' + (p.team || '') + ' ' + p.num).toLowerCase().indexOf(q) >= 0 || String(p.name).replace(/\s/g, '').toLowerCase().indexOf(q.replace(/\s/g, '')) >= 0;
     });
@@ -1669,8 +1671,12 @@
     if (A.attendNotPaid.length) {
       html += '<div class="notice info">💴 支払いが未確認（リーグには入れます。後で「支払確認」にチェックしてください）: ' + A.attendNotPaid.length + '名<br>' + A.attendNotPaid.map(function (p) { return esc(withTeam(p.name, p.team)); }).join('、') + '</div>';
     }
+    if (A.afternoon && A.afternoon.length) {
+      html += '<div class="notice info">🕐 午後から参加（リーグ戦には入らず、トーナメント作成時に<b>下位トーナメント</b>へ入ります。参加確認が必要です）: ' +
+        A.afternoon.map(function (p) { return esc(withTeam(p.name, p.team)) + (p.attend ? '' : ' <span class="small muted">（参加確認まだ）</span>'); }).join('、') + '</div>';
+    }
     if (A.seedPlayers && A.seedPlayers.length) {
-      html += '<div class="notice info">★シード選手（リーグ戦では別々のリーグ、トーナメントではできるだけ離れた山に入ります）: ' + A.seedPlayers.map(function (p) { return esc(withTeam(p.name, p.team)); }).join('、') +
+      html += '<div class="notice info">★シード選手（リーグ戦では別々のリーグ、上位トーナメントに残った場合はできるだけ離れた山に入ります）: ' + A.seedPlayers.map(function (p) { return esc(withTeam(p.name, p.team)); }).join('、') +
         (A.seedPlayers.length > (S.admin.settings.leagueCount || 0) ? '<br><b>シード選手がリーグ数より多いため、一部のリーグには2名以上入ります（できるだけ均等に分けます）。</b>' : '') + '</div>';
     }
     html += '<div class="row-actions"><button class="btn ghost" data-act="adm-reload">🔄 最新の状態を読み込む</button></div></div>';
@@ -1836,7 +1842,7 @@
     if (!x || x.skipped) return '<p><b>' + title + '</b>: 2名未満のため作成しませんでした</p>';
     return '<p style="margin:10px 0 4px"><b>' + title + '</b>（' + x.count + '名' + (x.byes ? '・不戦勝 ' + x.byes : '') + '）</p><ol class="list-plain seed-list">' +
       x.seeds.map(function (e) {
-        return '<li>' + (e.star ? '★ ' : '') + (e.withdrawn ? '<span class="wd">' + esc(withTeam(e.name, e.team)) + '</span> ' + '<span class="badge wdb">棄権</span>' : esc(withTeam(e.name, e.team))) + (e.star ? ' <span class="small muted">（シード選手）</span>' : '') + ' <span class="small muted">リーグ' + e.league + '・' + e.rank + '位・' + e.wins + '勝' + e.losses + '敗・セット' + e.setsWon + '-' + e.setsLost + '</span></li>';
+        return '<li>' + (e.star ? '★ ' : '') + (e.withdrawn ? '<span class="wd">' + esc(withTeam(e.name, e.team)) + '</span> ' + '<span class="badge wdb">棄権</span>' : esc(withTeam(e.name, e.team))) + (e.star ? ' <span class="small muted">（シード選手）</span>' : '') + ' <span class="small muted">' + (e.afternoon ? '🕐 午後から参加（リーグ戦なし）' : 'リーグ' + e.league + '・' + e.rank + '位・' + e.wins + '勝' + e.losses + '敗・セット' + e.setsWon + '-' + e.setsLost) + '</span></li>';
       }).join('') + '</ol>';
   }
 
