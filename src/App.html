@@ -405,8 +405,18 @@
     var html = topbar('参加者リスト', 'home') + '<div class="wrap">';
     if (!P) {
       app.innerHTML = html + '<div class="loading"><div class="spinner"></div>読み込み中…</div></div>';
+      S.partFetched = Date.now();
       call('apiGetParticipants', S.tid).then(function (r) { S.participants = r; if (S.view === 'participants') render(); }).catch(showError);
       return;
+    }
+    // 開くたびに最新を取りに行く（表示は手元のデータですぐ出し、届いたら差し替える）
+    if (!S.partFetched || Date.now() - S.partFetched > 5000) {
+      S.partFetched = Date.now();
+      call('apiGetParticipants', S.tid).then(function (r) {
+        var changed = JSON.stringify(r.players) !== JSON.stringify((S.participants || {}).players);
+        S.participants = r;
+        if (changed && S.view === 'participants' && !S.modalOpen && !(document.activeElement && document.activeElement.id === 'psearch')) render();
+      }).catch(function () {});
     }
     var q = (S.psearch || '').trim().toLowerCase();
     html += '<div class="summary"><span class="small">登録 <b>' + P.players.length + '</b> 名</span><span style="flex:1"></span>' +

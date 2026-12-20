@@ -21,6 +21,7 @@ function adminGetData(tid, pw, autoAdded) {
   if (autoAdded && autoAdded.__meta) autoAdded = null; // 画面の情報（更新ログ用）は無視
   useTournament_(tid);
   const settings = checkAdmin_(pw);
+  ensureChangeTrigger_(); // 並べ替えなどでもキャッシュを破棄するトリガー（既存の大会用）
   if (!autoAdded) autoAdded = autoAssignLatePlayers_().added;
   // 列を追加したら表示データを作り直す
   if (ensureWithdrawColumn_() | ensureSeedColumn_() | ensureAfternoonColumn_() | ensureClosingColumn_() | ensureGradeColumn_() | ensureEmailColumn_()) clearCache_();

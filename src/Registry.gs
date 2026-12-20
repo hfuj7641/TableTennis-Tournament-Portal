@@ -277,6 +277,9 @@ function installEditTrigger_(ss) {
   try {
     removeEditTrigger_(ss.getId());
     ScriptApp.newTrigger('handleTournamentEdit').forSpreadsheet(ss).onEdit().create();
+    // 並べ替え・行の移動・行の追加/削除は onEdit では検知できないので onChange も入れる
+    ScriptApp.newTrigger('handleTournamentEdit').forSpreadsheet(ss).onChange().create();
+    PropertiesService.getScriptProperties().setProperty('chgtrig_' + ss.getId(), '1');
   } catch (err) {
     console.warn('trigger install failed: ' + err);
   }
@@ -287,14 +290,36 @@ function removeEditTrigger_(ssId) {
     ScriptApp.getProjectTriggers().forEach(function (tr) {
       if (tr.getHandlerFunction() === 'handleTournamentEdit' && tr.getTriggerSourceId() === ssId) ScriptApp.deleteTrigger(tr);
     });
+    PropertiesService.getScriptProperties().deleteProperty('chgtrig_' + ssId);
   } catch (err) {
     console.warn('trigger remove failed: ' + err);
   }
 }
 
-/** インストール型 onEdit トリガーのハンドラ */
+/**
+ * 既存の大会（onChange トリガーが無い）に onChange トリガーを追加する。管理者画面を開いたときに呼ぶ。
+ * 一度確認したらスクリプトプロパティに記録して、次からは何もしない。
+ */
+function ensureChangeTrigger_() {
+  try {
+    const ss = ss_();
+    const id = ss.getId();
+    const props = PropertiesService.getScriptProperties();
+    if (props.getProperty('chgtrig_' + id)) return;
+    const has = ScriptApp.getProjectTriggers().some(function (tr) {
+      return tr.getHandlerFunction() === 'handleTournamentEdit' && tr.getTriggerSourceId() === id && tr.getEventType() === ScriptApp.EventType.ON_CHANGE;
+    });
+    if (!has) ScriptApp.newTrigger('handleTournamentEdit').forSpreadsheet(ss).onChange().create();
+    props.setProperty('chgtrig_' + id, '1');
+  } catch (err) {
+    console.warn('change trigger install failed: ' + err);
+  }
+}
+
+/** インストール型 onEdit / onChange トリガーのハンドラ */
 function handleTournamentEdit(e) {
   try {
+    if (e && e.changeType === 'EDIT') return; // セルの編集は onEdit 側で処理する（二重に動かさない）
     const ssId = e && e.source ? e.source.getId() : '';
     const t = listTournaments_().filter(function (x) { return x.ssId === ssId; })[0];
     if (!t) return;
