@@ -1659,7 +1659,7 @@
       '<div class="stat"><b>' + st.attend + '</b><small>参加確認済</small></div>' +
       '<div class="stat"><b>' + st.paid + '</b><small>支払確認済</small></div>' +
       '<div class="stat"><b>' + st.eligible + '</b><small>リーグ対象<br>（参加確認・くじ番号あり）</small></div>' +
-      '<div class="stat"><b>' + (st.seeds || 0) + '</b><small>★シード選手</small></div>' +
+      '<div class="stat"><b>' + (st.seeds || 0) + '</b><small>★シード選手' + (st.seeds ? '<br>（うちリーグ対象 ' + (st.seedsEligible || 0) + '）' : '') + '</small></div>' +
       '</div>';
     if (A.duplicates.length) {
       html += '<div class="notice warn">⚠️ くじ番号が重複しています:<ul class="list-plain">' + A.duplicates.map(function (d) { return '<li>' + d.num + '番: ' + esc(d.names.join('、')) + '</li>'; }).join('') + '</ul></div>';
@@ -1676,8 +1676,8 @@
         A.afternoon.map(function (p) { return esc(withTeam(p.name, p.team)) + (p.attend ? '' : ' <span class="small muted">（参加確認まだ）</span>'); }).join('、') + '</div>';
     }
     if (A.seedPlayers && A.seedPlayers.length) {
-      html += '<div class="notice info">★シード選手（リーグ戦では別々のリーグ、トーナメントでは上位・下位ともできるだけ離れた山に入ります）: ' + A.seedPlayers.map(function (p) { return esc(withTeam(p.name, p.team)); }).join('、') +
-        (A.seedPlayers.length > (S.admin.settings.leagueCount || 0) ? '<br><b>シード選手がリーグ数より多いため、一部のリーグには2名以上入ります（できるだけ均等に分けます）。</b>' : '') + '</div>';
+      html += '<div class="notice info">★シード選手（リーグ戦では別々のリーグ、トーナメントでは上位・下位ともできるだけ離れた山に入ります）: ' + A.seedPlayers.map(function (p) { return esc(withTeam(p.name, p.team)) + (p.attend ? '' : ' <span class="small muted">（参加確認まだ）</span>'); }).join('、') +
+        (A.seedPlayers.filter(function (p) { return p.attend; }).length > (S.admin.settings.leagueCount || 0) ? '<br><b>シード選手がリーグ数より多いため、一部のリーグには2名以上入ります（できるだけ均等に分けます）。</b>' : '') + '</div>';
     }
     html += '<div class="row-actions"><button class="btn ghost" data-act="adm-reload">🔄 最新の状態を読み込む</button></div></div>';
 
