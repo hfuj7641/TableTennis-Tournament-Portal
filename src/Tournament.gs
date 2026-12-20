@@ -2,7 +2,7 @@
  * 上位・下位トーナメント
  *
  * - リーグ戦の結果から、上位（各リーグ上位 advanceCount 名）・下位（それ以外）のトーナメントを作る
- * - シード順: ★シード選手（参加者シートでチェック。上位トーナメントのみ）を先頭に、リーグ内順位 → 勝率 → セット率 → 獲得セット数（完全に同じならランダム）
+ * - シード順: ★シード選手（参加者シートでチェック。上位・下位とも）を先頭に、リーグ内順位 → 勝率 → セット率 → 獲得セット数（完全に同じならランダム）
  * - 「午後から参加」の選手（リーグ戦なし）は下位トーナメントの最後のシード順に入る
  * - シード順に標準的な位置へ配置（上位シードほど不戦勝になる）。1回戦で同じリーグの選手が当たる場合は入れ替える
  * - 台の数を設定し、対戦相手が決まった試合に空いている台を自動で割り当てる（上位・下位の残り試合数に比例して配分）
@@ -626,8 +626,8 @@ function planBrackets_(settings) {
       inLeague[s.num] = true;
       const isUpper = i < settings.advanceCount;
       const e = {
-        // シード選手の扱いは上位トーナメントに残った場合だけ（下位トーナメントでは成績どおりの順）
-        num: s.num, name: s.name, team: s.team, league: no, rank: i + 1, star: isUpper && !!STAR[s.num],
+        // シード選手は上位・下位どちらのトーナメントでもシードとして扱う
+        num: s.num, name: s.name, team: s.team, league: no, rank: i + 1, star: !!STAR[s.num],
         wins: s.wins, played: s.played, setsWon: s.setsWon, setsLost: s.setsLost, ratioInf: s.ratioInf,
       };
       (isUpper ? upper : lower).push(e);
@@ -644,7 +644,7 @@ function planBrackets_(settings) {
   if (pmNoNum.length) reasons.push('午後から参加でくじ番号が空欄の選手: ' + pmNoNum.map(function (p) { return p.name; }).join('、') + '。くじ番号を入れてください（トーナメントには入りません）。');
   pm.filter(function (p) { return p.num != null; }).forEach(function (p) {
     lower.push({
-      num: p.num, name: p.name, team: p.team, league: null, rank: 999, star: false, afternoon: true,
+      num: p.num, name: p.name, team: p.team, league: null, rank: 999, star: !!STAR[p.num], afternoon: true,
       wins: 0, played: 0, setsWon: 0, setsLost: 0, ratioInf: false,
     });
   });

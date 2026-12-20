@@ -1676,7 +1676,7 @@
         A.afternoon.map(function (p) { return esc(withTeam(p.name, p.team)) + (p.attend ? '' : ' <span class="small muted">（参加確認まだ）</span>'); }).join('、') + '</div>';
     }
     if (A.seedPlayers && A.seedPlayers.length) {
-      html += '<div class="notice info">★シード選手（リーグ戦では別々のリーグ、上位トーナメントに残った場合はできるだけ離れた山に入ります）: ' + A.seedPlayers.map(function (p) { return esc(withTeam(p.name, p.team)); }).join('、') +
+      html += '<div class="notice info">★シード選手（リーグ戦では別々のリーグ、トーナメントでは上位・下位ともできるだけ離れた山に入ります）: ' + A.seedPlayers.map(function (p) { return esc(withTeam(p.name, p.team)); }).join('、') +
         (A.seedPlayers.length > (S.admin.settings.leagueCount || 0) ? '<br><b>シード選手がリーグ数より多いため、一部のリーグには2名以上入ります（できるだけ均等に分けます）。</b>' : '') + '</div>';
     }
     html += '<div class="row-actions"><button class="btn ghost" data-act="adm-reload">🔄 最新の状態を読み込む</button></div></div>';
