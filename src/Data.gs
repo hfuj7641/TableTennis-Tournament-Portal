@@ -106,6 +106,7 @@ function buildSnapshot_(opt) {
       leagueNoDeuce: !!settings.leagueNoDeuce,
       lockLeague: !!settings.lockLeague,
       lockTour: !!settings.lockTour,
+      specials: specialsForBoot_(opt.smatches || readSMatches_(), byNum), // 女性No.1・中高生No.1決定戦
       advanceCount: settings.advanceCount,
       requiresEntryCode: !!settings.entryCode,
       leagues: bootLeagues,

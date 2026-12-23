@@ -319,6 +319,7 @@
     if (v === 'bracket') return withTour(renderBracket);
     if (v === 'tpreview') return renderTPreview();
     if (v === 'entry') {
+      if (S.params.kind === 'special') { var se = currentEntry(); if (se) renderEntry(se.ctx, se.m); else go('select', {}, true); return; }
       if (S.params.kind === 'tour') return withTour(function () { var ce = currentEntry(); if (ce) renderEntry(ce.ctx, ce.m); else go('bracket', { type: S.params.type }, true); });
       return withLeague(function (L) { renderEntry(leagueCtx(L), findMatch(L, S.params.id)); });
     }
@@ -735,8 +736,61 @@
     };
   }
 
+  /* ----- 女性No.1・中高生No.1決定戦 ----- */
+
+  function decorateSpecial(m) {
+    if (m._d) return m;
+    m.r1 = m.n1; m.t1 = m.team1 || ''; m.r2 = m.n2; m.t2 = m.team2 || '';
+    m.n1 = m.p1 ? withTeam(m.r1, m.t1) : '';
+    m.n2 = m.p2 ? withTeam(m.r2, m.t2) : '';
+    m._d = true;
+    return m;
+  }
+  function specials() { return ((S.boot && S.boot.specials) || []).map(decorateSpecial); }
+  function findSpecial(id) { return specials().filter(function (x) { return x.id === id; })[0] || null; }
+
+  function specialCtx(m) {
+    return {
+      kind: 'special',
+      head: m.label,
+      locked: tourLocked(),
+      title: function (x) { return x.label; },
+      back: { view: 'select', params: {} },
+      entryParams: function (x) { return { kind: 'special', id: x.id }; },
+      api: 'apiSaveSMatch',
+      apply: function (res) { if (S.boot) S.boot.specials = res.specials || []; },
+      reload: function () { return loadBoot(true); },
+    };
+  }
+
+  /** No.1決定戦のカード（選手用のトーナメントの画面に表示） */
+  function specialCardsHtml() {
+    var list = specials();
+    if (!list.length) return '';
+    return '<div class="section-title">👑 No.1決定戦</div>' + list.map(function (m) {
+      var st = statusClass(m.status);
+      var w1 = m.status === STATUS.DONE && m.winner === m.p1, w2 = m.status === STATUS.DONE && m.winner === m.p2;
+      var act = '';
+      if (S.mode === 'player' && !tourLocked()) {
+        act = m.status === STATUS.DONE ? '<span class="btn">✏️ 修正</span>' : '<span class="btn accent">' + (m.status === STATUS.PROGRESS ? '続きを入力' : '結果を入力') + '</span>';
+      }
+      var win = m.status === STATUS.DONE && m.winner ? '<div class="small" style="margin-top:6px">👑 ' + esc(m.label.replace('決定戦', '')) + ': <b>' + esc(m.winner === m.p1 ? m.n1 : m.n2) + '</b></div>' : '';
+      return '<button class="match st-' + st + '" data-act="smatch" data-id="' + esc(m.id) + '">' +
+        '<div class="m-head"><span>👑 ' + esc(m.label) + '</span><span class="sp"></span><span class="badge ' + st + '">' + esc(m.status) + '</span></div>' +
+        '<div class="m-body"><div class="m-pl' + (w1 ? ' win' : '') + '"><span class="num">' + m.p1 + '</span>' + nameHtml(m, 1) + '</div>' +
+        (m.status === STATUS.DONE || m.status === STATUS.PROGRESS ? '<div class="m-score">' + m.c1 + ' - ' + m.c2 + '</div>' : '<div class="m-score vs">VS</div>') +
+        '<div class="m-pl r' + (w2 ? ' win' : '') + '">' + nameHtml(m, 2) + '<span class="num">' + m.p2 + '</span></div></div>' +
+        (m.sets && m.sets.length ? '<div class="m-sets">' + esc(setsText(m.sets)) + '</div>' : '') + win +
+        (act ? '<div class="m-actions">' + act + '</div>' : '') + '</button>';
+    }).join('');
+  }
+
   /** 入力画面で扱っている試合 */
   function currentEntry() {
+    if (S.params.kind === 'special') {
+      var sm = findSpecial(S.params.id);
+      return sm ? { ctx: specialCtx(sm), m: sm } : null;
+    }
     if (S.params.kind === 'tour') {
       var tm = S.tour && S.tour.byId[S.params.id];
       return tm ? { ctx: tourCtx(tm), m: tm } : null;
@@ -807,7 +861,7 @@
   /* ----- entry ----- */
 
   function openEntry(ctx, m, replace) {
-    if (ctx.locked) { alertBox('編集できません', '<p>' + (ctx.kind === 'tour' ? 'トーナメント' : 'リーグ戦') + 'の結果は締め切られました（閲覧のみ）。</p>', '🔒'); return; }
+    if (ctx.locked) { alertBox('編集できません', '<p>' + (ctx.kind !== 'league' ? 'トーナメント' : 'リーグ戦') + 'の結果は締め切られました（閲覧のみ）。</p>', '🔒'); return; }
     var sets = [];
     for (var i = 0; i < MAX_SETS; i++) {
       var s = m.sets && m.sets[i];
@@ -833,9 +887,9 @@
       '<div class="vs"><div><span class="num">' + m.p1 + '</span><br>' + nameHtml(m, 1) + '</div><div class="x">VS</div><div><span class="num">' + m.p2 + '</span><br>' + nameHtml(m, 2) + '</div></div></div>';
     if (E.noDeuce) html += '<div class="notice info">🏓 リーグ戦は<b>デュースなし</b>です。10-10になったら、次の1点を取った方がそのセットの勝ち（11-10）。</div>';
     if (E.wasStatus === STATUS.DONE) html += '<div class="notice warn">⚠️ 終了済みの試合の結果を修正しています。' + (ctx.kind === 'tour' ? '勝者を変える場合、次の試合がまだ始まっていなければ自動で差し替わります。' : '') + '</div>';
-    if (E.wasStatus === STATUS.PROGRESS) html += '<div class="notice info">' + (m.sets && m.sets.length || ctx.kind !== 'tour' ? '途中経過が保存されています。続きを入力してください。' : '試合中です。試合が終わったら全セットの得点を入力して保存してください。') + '</div>';
+    if (E.wasStatus === STATUS.PROGRESS) html += '<div class="notice info">' + (m.sets && m.sets.length || ctx.kind === 'league' ? '途中経過が保存されています。続きを入力してください。' : '試合中です。試合が終わったら全セットの得点を入力して保存してください。') + '</div>';
 
-    if (ctx.kind === 'tour') { // 試合ごとのセット数（当日の変更用）
+    if (ctx.kind !== 'league') { // 試合ごとのセット数（当日の変更用。トーナメント・No.1決定戦）
       html += '<div class="section-title">この試合のセット数</div><div class="card"><div class="prog bo">' +
         [1, 3, 5, 7].map(function (k) {
           return '<button class="' + (bo === k ? 'on playing' : '') + '" data-act="bestof" data-v="' + k + '">' + k + 'セット<small>' + need(k) + 'セット先取</small></button>';
@@ -843,7 +897,7 @@
         (bo !== m.bestOf ? '<div class="small" style="margin-top:8px;color:var(--warn)"><b>' + m.bestOf + 'セット → ' + bo + 'セット に変更します（保存すると反映）</b></div>'
           : '<div class="small muted" style="margin-top:8px">当日にセット数を変える場合に選んでください（この試合だけ変わります）。</div>') + '</div>';
     }
-    if (ctx.kind === 'tour') { // 進捗の選択はトーナメントのみ（リーグ戦は得点から自動判定）
+    if (ctx.kind !== 'league') { // 進捗の選択はトーナメント・No.1決定戦（リーグ戦は得点から自動判定）
       html += '<div class="section-title">進捗</div><div class="card"><div class="prog" id="prog">' + progHtml() + '</div>' +
         '<div class="small muted" style="margin-top:8px">試合を始めたら「試合中」を選んで保存してください（得点は後から入力できます）。得点を入力すると自動で切り替わります。</div></div>';
     }
@@ -861,7 +915,7 @@
     html += '<p class="small muted">試合の途中でも保存できます（途中経過として記録されます）。</p>';
     html += '<div class="entry-actions"><button class="btn" data-act="back" data-to="' + ctx.back.view + '" data-p="' + backP + '">キャンセル</button>' +
       '<button class="btn accent" data-act="save">💾 保存</button></div>';
-    if (E.wasStatus !== STATUS.NONE) html += '<button class="reset-link" data-act="reset">' + (ctx.kind === 'tour' ? '得点を消して「試合前」に戻す' : 'この試合の結果を消して「未実施」に戻す') + '</button>';
+    if (E.wasStatus !== STATUS.NONE) html += '<button class="reset-link" data-act="reset">' + (ctx.kind !== 'league' ? '得点を消して「試合前」に戻す' : 'この試合の結果を消して「未実施」に戻す') + '</button>';
     html += '</div>';
     app.innerHTML = html;
     updateCalc(m);
@@ -947,7 +1001,7 @@
     }
     // リーグ戦: 進捗は選ばず、入力された得点から自動で判定する（途中なら「試合途中ですね？」と確認）
     var askMidway = false;
-    if (ctx.kind !== 'tour') {
+    if (ctx.kind === 'league') {
       if (!r.sets.length) {
         if (E.wasStatus !== STATUS.NONE) return doReset(ctx, m);
         return alertBox('結果が入力されていません', '<p>各セットの得点を入力してください。</p>');
@@ -1014,7 +1068,7 @@
     }).then(function (ok) {
       if (!ok) return;
       var pl = { matchId: m.id, ver: E.ver, sets: r.sets, progress: prog };
-      if (ctx.kind === 'tour') pl.bestOf = E.bestOf;
+      if (ctx.kind !== 'league') pl.bestOf = E.bestOf;
       submit(ctx, m, pl);
     });
   }
@@ -1022,10 +1076,10 @@
   function doReset(ctx, m) {
     modal({
       title: '結果を消しますか？', icon: '🗑️',
-      html: '<p>' + esc(ctx.title(m)) + '（' + esc(m.n1) + ' vs ' + esc(m.n2) + '）' + (ctx.kind === 'tour' ? 'を「試合前」に戻します。入力済みの得点は消えます。' : 'の結果を消して「未実施」に戻します。') + '</p>',
+      html: '<p>' + esc(ctx.title(m)) + '（' + esc(m.n1) + ' vs ' + esc(m.n2) + '）' + (ctx.kind !== 'league' ? 'を「試合前」に戻します。入力済みの得点は消えます。' : 'の結果を消して「未実施」に戻します。') + '</p>',
       buttons: [{ label: 'やめる', value: false, cls: 'ghost' }, { label: '結果を消す', value: true, cls: 'danger' }],
     }).then(function (ok) {
-      if (ok) submit(ctx, m, ctx.kind === 'tour' ? { matchId: m.id, ver: S.entry.ver, reset: true, progress: 'before', bestOf: S.entry.bestOf } : { matchId: m.id, ver: S.entry.ver, reset: true, progress: 'before' });
+      if (ok) submit(ctx, m, ctx.kind !== 'league' ? { matchId: m.id, ver: S.entry.ver, reset: true, progress: 'before', bestOf: S.entry.bestOf } : { matchId: m.id, ver: S.entry.ver, reset: true, progress: 'before' });
     });
   }
 
@@ -1078,7 +1132,7 @@
       ctx.apply(res);
       S.entry = null;
       if (S.boot) loadBoot(true).catch(function () {});
-      toast(payload.bestOf && payload.bestOf !== m.bestOf && payload.progress === 'before' && !(payload.sets && payload.sets.length) && !payload.reset ? 'セット数を ' + payload.bestOf + 'セットに変更しました' : payload.reset ? (ctx.kind === 'tour' ? '試合前に戻しました' : '結果を消しました') : payload.progress === 'playing' ? (ctx.kind === 'tour' ? '「試合中」として保存しました' : '途中経過を保存しました') : '保存しました');
+      toast(payload.bestOf && payload.bestOf !== m.bestOf && payload.progress === 'before' && !(payload.sets && payload.sets.length) && !payload.reset ? 'セット数を ' + payload.bestOf + 'セットに変更しました' : payload.reset ? (ctx.kind !== 'league' ? '試合前に戻しました' : '結果を消しました') : payload.progress === 'playing' ? (ctx.kind !== 'league' ? '「試合中」として保存しました' : '途中経過を保存しました') : '保存しました');
       go(ctx.back.view, ctx.back.params, true);
     }).catch(function (e) {
       busy(false);
@@ -1294,6 +1348,7 @@
     var focus = S.params.focus || null;
     var html = topbar('トーナメント', 'select') + '<div class="wrap wide">';
     if (tourLocked()) html += lockNotice('トーナメント');
+    html += specialCardsHtml();
     if (T.upper && T.lower) {
       html += '<div class="tabs"><button class="' + (key === 'upper' ? 'on' : '') + '" data-act="btab" data-type="upper">🥇 上位トーナメント</button>' +
         '<button class="' + (key === 'lower' ? 'on' : '') + '" data-act="btab" data-type="lower">下位トーナメント</button></div>';
@@ -1344,6 +1399,7 @@
         '<div class="bar"><i style="width:' + pct + '%"></i></div>' + champ + '</button>';
     };
     var html = '<div class="league-grid tour-grid">' + card('upper', '🥇 上位トーナメント') + card('lower', '下位トーナメント') + '</div>';
+    html += specialCardsHtml();
     html += '<div class="section-title">名前で選ぶ</div>' +
       '<input class="search" id="search" type="search" placeholder="名前・所属・くじ番号で検索" value="' + esc(S.search) + '" autocomplete="off">' +
       '<div class="name-list" id="name-list">' + nameListHtml() + '</div>';
@@ -1641,6 +1697,10 @@
         return '<button class="' + (cst === k ? 'on ' + (k === '開催前' ? 'before' : k === '開催中' ? 'playing' : 'done') : '') + '" data-act="adm-status" data-v="' + k + '">' + k + '</button>';
       }).join('') + '</div>' +
       '<p class="small" style="margin:8px 0 0">現在: <b>' + esc(cst) + '</b> … ' + esc(stDesc[cst]) + '</p></div>';
+    html += '<div class="section-title">👑 女性No.1・中高生No.1決定戦</div><div class="card">' +
+      '<p class="small muted" style="margin-top:0">ボタンを押すと、その時点の成績でランク付けして TOP10 を表示します（①上位トーナメントで勝ち残った選手 ②下位トーナメントで勝ち残った選手 ③同じ場合はリーグ戦の勝利数 → 獲得ゲーム数 → 総得失点 → 獲得得点）。中高生は「学年」が中学生・高校生の選手です。<b>2名にチェック</b>して試合を作成すると、選手用のトーナメントの画面に表示され、トーナメントと同じように結果を入力できます（台は割り当てません）。</p>' +
+      '<div class="row-actions"><button class="btn" data-act="sp-rank" data-kind="female">👩 女性の TOP10 を表示</button><button class="btn" data-act="sp-rank" data-kind="youth">🎓 中高生の TOP10 を表示</button></div>' +
+      spRankHtml('female') + spRankHtml('youth') + '</div>';
     html += '<div class="section-title">結果の締め切り（編集不可）</div><div class="card">' +
       '<label class="chkline"><input type="checkbox" data-act="adm-lock" data-kind="league"' + (s.lockLeague ? ' checked' : '') + '> 🔒 リーグ戦の結果を編集不可にする</label>' +
       '<label class="chkline"><input type="checkbox" data-act="adm-lock" data-kind="tour"' + (s.lockTour ? ' checked' : '') + '> 🔒 トーナメントの結果を編集不可にする</label>' +
@@ -1805,6 +1865,37 @@
       html += '<div class="notice warn">' + L + 'リーグには最低 ' + L * 2 + ' 名必要です。</div>';
     }
     el.innerHTML = html;
+  }
+
+  /** No.1決定戦のランキング（管理者画面） */
+  function spData(kind) { return S.sp && S.sp.tid === S.tid ? S.sp[kind] : null; }
+  function spRankHtml(kind) {
+    var d = spData(kind);
+    if (!d) return '';
+    var m = d.match;
+    var inMatch = function (n) { return m && (m.p1 === n || m.p2 === n); };
+    var html = '<div class="sp-box"><div class="sp-title"><b>' + esc(d.label) + '</b> <span class="small muted">対象 ' + d.total + '名・' + esc(d.at) + ' 時点</span>' +
+      ' <button class="btn ghost" data-act="sp-rank" data-kind="' + kind + '" style="min-height:auto;padding:2px 10px">🔄 再計算</button></div>';
+    if (!d.list.length) return html + '<p class="small muted">対象の選手がいません（参加確認済みで、' + (kind === 'female' ? '「女性」にチェック' : '「学年」が中学生・高校生') + 'の選手）。</p></div>';
+    html += '<div class="table-wrap" style="box-shadow:none;border:1px solid var(--line)"><table class="sp-rank"><thead><tr><th>選択</th><th>順位</th><th class="name">選手</th><th>トーナメント</th><th>勝</th><th>獲得<br>ゲーム</th><th>得失点</th><th>獲得点</th></tr></thead><tbody>' +
+      d.list.map(function (e) {
+        return '<tr class="' + (e.alive ? 'alive' : '') + '"><td><input type="checkbox" class="sp-chk" data-kind="' + kind + '" data-num="' + e.num + '"' + (inMatch(e.num) ? ' checked' : '') + ' style="width:20px;height:20px"></td>' +
+          '<td class="rank">' + e.rank + '</td>' +
+          '<td class="name"><div class="nc"><span class="num">' + e.num + '</span><span class="nt"><span class="nm">' + esc(e.name) + (e.withdrawn ? ' <span class="badge wdb">棄権</span>' : '') + '</span>' + (e.team ? '<span class="tm">' + esc(e.team) + '</span>' : '') + '</span></div></td>' +
+          '<td class="small">' + (e.tourText ? esc(e.tourText) : '<span class="muted">-</span>') + '</td>' +
+          '<td>' + e.wins + '</td><td>' + e.setsWon + '</td><td>' + (e.ptsDiff > 0 ? '+' : '') + e.ptsDiff + '</td><td>' + e.ptsWon + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    var bo = (m && m.bestOf) || (S.admin && S.admin.settings && S.admin.settings.upperSets) || 3;
+    html += '<div class="row-actions" style="align-items:center"><select id="sp-bo-' + kind + '" style="padding:8px;border-radius:10px;border:1px solid var(--line)">' +
+      [1, 3, 5, 7].map(function (k) { return '<option value="' + k + '"' + (k === bo ? ' selected' : '') + '>' + k + 'セットマッチ</option>'; }).join('') + '</select>' +
+      '<button class="btn accent" data-act="sp-create" data-kind="' + kind + '">✅ チェックした2名で試合を作成</button></div>';
+    if (m) {
+      var res = m.status === STATUS.DONE || m.status === STATUS.PROGRESS ? ' ' + m.c1 + '-' + m.c2 : '';
+      var w = m.status === STATUS.DONE && m.winner ? '　👑 ' + esc(m.winner === m.p1 ? m.n1 : m.n2) : '';
+      html += '<div class="notice info" style="margin-top:10px">作成済みの試合: <b>' + esc(m.n1) + ' vs ' + esc(m.n2) + '</b>（' + esc(m.status) + res + '・' + m.bestOf + 'セット）' + w +
+        ' <button class="btn ghost" data-act="sp-del" data-kind="' + kind + '" style="min-height:auto;padding:2px 10px">削除</button></div>';
+    }
+    return html + '</div>';
   }
 
   function adminCall(fn) {
@@ -2195,6 +2286,13 @@
         S.phase = el.getAttribute('data-phase');
         render();
         break;
+      case 'smatch': {
+        var sm = findSpecial(el.getAttribute('data-id'));
+        if (!sm) break;
+        if (S.mode === 'player' && !tourLocked() && sm.status !== STATUS.DONE) openEntry(specialCtx(sm), sm);
+        else showDetail(specialCtx(sm), sm); // 終了した試合は詳細（修正ボタンつき）
+        break;
+      }
       case 'open-bracket':
         openBracket(el.getAttribute('data-type'), null);
         break;
@@ -2306,6 +2404,59 @@
         loadBoot(true).then(function () { if (S.view === 'rules') render(); }).catch(function () {});
         go('rules', {});
         break;
+      case 'sp-rank': {
+        var spk = el.getAttribute('data-kind');
+        adminCall('adminSpecialRanking', spk).then(function (r) {
+          if (!S.sp || S.sp.tid !== S.tid) S.sp = { tid: S.tid };
+          S.sp[spk] = r; render();
+        }).catch(function () {});
+        break;
+      }
+      case 'sp-create': {
+        var ck = el.getAttribute('data-kind');
+        var nums = Array.prototype.slice.call(document.querySelectorAll('.sp-chk[data-kind="' + ck + '"]:checked')).map(function (x) { return Number(x.getAttribute('data-num')); });
+        if (nums.length !== 2) { alertBox('2名を選んでください', '<p>試合をする選手を <b>2名</b> チェックしてください（現在 ' + nums.length + '名）。</p>'); break; }
+        var spd = spData(ck);
+        var nm = function (n) { var e = spd.list.filter(function (x) { return x.num === n; })[0]; return e ? withTeam(e.name, e.team) : '#' + n; };
+        var sbo = Number(document.getElementById('sp-bo-' + ck).value) || 3;
+        var doCreate = function (force) {
+          return adminCall('adminCreateSpecialMatch', ck, nums, sbo, force).then(function (r) {
+            if (r.needConfirm) {
+              return modal({
+                title: '作成済みの試合を作り直しますか？', icon: '⚠️',
+                html: '<p>' + esc(spd.label) + '（' + esc(r.current.n1) + ' vs ' + esc(r.current.n2) + '）は既に「' + esc(r.current.status) + '」です。作り直すと入力済みの結果は消えます。</p>',
+                buttons: [{ label: 'やめる', value: false, cls: 'ghost' }, { label: '作り直す', value: true, cls: 'danger' }],
+              }).then(function (ok) { if (ok) return doCreate(true); });
+            }
+            if (!S.sp || S.sp.tid !== S.tid) S.sp = { tid: S.tid };
+            S.sp[ck] = r; render();
+            toast(spd.label + 'の試合を作成しました');
+            loadBoot(true).catch(function () {});
+          }).catch(function () {});
+        };
+        modal({
+          title: spd.label + 'を作成しますか？', icon: '👑',
+          html: '<p><b>' + esc(nm(nums[0])) + '</b><br>vs<br><b>' + esc(nm(nums[1])) + '</b></p><p class="small muted">' + sbo + 'セットマッチ。選手用のトーナメントの画面に表示され、結果を入力できるようになります。</p>',
+          buttons: [{ label: 'やめる', value: false, cls: 'ghost' }, { label: '作成する', value: true, cls: 'accent' }],
+        }).then(function (ok) { if (ok) doCreate(false); });
+        break;
+      }
+      case 'sp-del': {
+        var dk = el.getAttribute('data-kind');
+        var dd = spData(dk);
+        modal({
+          title: (dd ? dd.label : '試合') + 'を削除しますか？', icon: '🗑️',
+          html: '<p>作成済みの試合と、入力済みの結果が消えます。</p>',
+          buttons: [{ label: 'やめる', value: false, cls: 'ghost' }, { label: '削除する', value: true, cls: 'danger' }],
+        }).then(function (ok) {
+          if (!ok) return;
+          adminCall('adminDeleteSpecialMatch', dk).then(function (r) {
+            S.sp[dk] = r; render(); toast('削除しました');
+            loadBoot(true).catch(function () {});
+          }).catch(function () {});
+        });
+        break;
+      }
       case 'adm-lock': {
         var lk = el.getAttribute('data-kind');
         var on = el.checked;
