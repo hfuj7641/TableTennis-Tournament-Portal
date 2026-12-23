@@ -28,7 +28,7 @@ const SETTING_DEFS = [
 ];
 
 // 「メールアドレス」は管理者用（Web には表示しない・送らない）
-const PLAYER_HEADERS = ['名前', '所属', '学年', '参加確認', '支払確認', 'くじ番号', 'リーグ', '備考', 'トーナメント棄権', 'シード選手', '午後から参加', '打ち納め参加', 'メールアドレス'];
+const PLAYER_HEADERS = ['名前', '所属', '学年', '参加確認', '支払確認', 'くじ番号', 'リーグ', '備考', 'トーナメント棄権', 'シード選手', '午後から参加', '打ち納め参加', '女性', 'メールアドレス'];
 const LEAGUE_HEADERS = ['リーグ', 'くじ番号', '名前', '所属'];
 const STANDING_HEADERS = ['リーグ', '順位', 'くじ番号', '名前', '所属', '試合数', '勝', '敗', '勝率', '獲得セット', '失セット', 'セット率', '得点', '失点', '進出先', '状態'];
 
@@ -90,6 +90,7 @@ function setupSheets_() {
   ensureSeedColumn_();
   ensureAfternoonColumn_();
   ensureClosingColumn_();
+  ensureFemaleColumn_();
   ensureGradeColumn_();
   ensureEmailColumn_(true);
 
@@ -247,6 +248,7 @@ function playerColumns_(sh) {
     seed: find(['シード選手', 'シード']),
     afternoon: find(['午後から参加', '午後参加']),
     closing: find(['打ち納め参加', '打ち納め']), // 記録用（アプリの動作には使わない）
+    female: find(['女性']), // 記録用（Web には表示しない）
   };
   const missing = [];
   if (c.name < 0) missing.push('名前');
@@ -372,6 +374,11 @@ function ensureAfternoonColumn_() {
 /** 「参加者」シートに「打ち納め参加」列（チェックボックス・記録用）が無ければ追加する。アプリの動作には影響しない */
 function ensureClosingColumn_() {
   return ensureCheckboxColumn_('closing', '打ち納め参加', '#eef7ee');
+}
+
+/** 「参加者」シートに「女性」列（チェックボックス・記録用）が無ければ追加する。Web には表示しない */
+function ensureFemaleColumn_() {
+  return ensureCheckboxColumn_('female', '女性', '#fdeef4');
 }
 
 /** チェックボックスの列を用意する（見出しだけある場合はチェックボックスにする。無ければ右端に追加） */
