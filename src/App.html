@@ -1670,6 +1670,7 @@
       '<div class="stat"><b>' + st.paid + '</b><small>支払確認済</small></div>' +
       '<div class="stat"><b>' + st.eligible + '</b><small>リーグ対象<br>（参加確認・くじ番号あり）</small></div>' +
       '<div class="stat"><b>' + (st.seeds || 0) + '</b><small>★シード選手' + (st.seeds ? '<br>（うちリーグ対象 ' + (st.seedsEligible || 0) + '）' : '') + '</small></div>' +
+      '<div class="stat"><b>' + (st.female || 0) + '</b><small>女性' + (st.female ? '<br>（うち参加確認済 ' + (st.femaleAttend || 0) + '）' : '') + '</small></div>' +
       '</div>';
     if (A.duplicates.length) {
       html += '<div class="notice warn">⚠️ くじ番号が重複しています:<ul class="list-plain">' + A.duplicates.map(function (d) { return '<li>' + d.num + '番: ' + esc(d.names.join('、')) + '</li>'; }).join('') + '</ul></div>';
@@ -1684,6 +1685,10 @@
     if (A.afternoon && A.afternoon.length) {
       html += '<div class="notice info">🕐 午後から参加（リーグ戦には入らず、トーナメント作成時に<b>下位トーナメント</b>へ入ります。参加確認が必要です）: ' +
         A.afternoon.map(function (p) { return esc(withTeam(p.name, p.team)) + (p.attend ? '' : ' <span class="small muted">（参加確認まだ）</span>'); }).join('、') + '</div>';
+    }
+    if (A.femalePlayers && A.femalePlayers.length) {
+      html += '<details class="notice info"><summary>👩 女性 ' + A.femalePlayers.length + '名（参加確認済 ' + A.femalePlayers.filter(function (p) { return p.attend; }).length + '名）… タップで一覧</summary>' +
+        A.femalePlayers.map(function (p) { return esc(withTeam(p.name, p.team)) + (p.attend ? '' : ' <span class="small muted">（参加確認まだ）</span>'); }).join('、') + '</details>';
     }
     if (A.seedPlayers && A.seedPlayers.length) {
       html += '<div class="notice info">★シード選手（リーグ戦では別々のリーグ、トーナメントでは上位・下位ともできるだけ離れた山に入ります）: ' + A.seedPlayers.map(function (p) { return esc(withTeam(p.name, p.team)) + (p.attend ? '' : ' <span class="small muted">（参加確認まだ）</span>'); }).join('、') +

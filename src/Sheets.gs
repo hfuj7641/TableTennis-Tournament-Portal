@@ -294,6 +294,7 @@ function readPlayers_() {
       paid: truthy_(r[c.paid]),
       seed: c.seed >= 0 ? truthy_(r[c.seed]) : false,
       afternoon: c.afternoon >= 0 ? truthy_(r[c.afternoon]) : false,
+      female: c.female >= 0 ? truthy_(r[c.female]) : false, // 管理者画面だけで使う（公開APIには出さない）
       num: toNum_(r[c.num]),
       rawNum: r[c.num],
       league: c.league >= 0 ? r[c.league] : '',

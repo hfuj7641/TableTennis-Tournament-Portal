@@ -51,12 +51,15 @@ function adminGetData(tid, pw, autoAdded) {
       attendPaid: players.filter(function (p) { return p.attend && p.paid; }).length,
       seeds: players.filter(function (p) { return p.seed; }).length, // チェックされているシード選手（参加確認に関係なく）
       seedsEligible: elig.filter(function (p) { return p.seed; }).length, // そのうちリーグ対象
+      female: players.filter(function (p) { return p.female; }).length,
+      femaleAttend: players.filter(function (p) { return p.female && p.attend; }).length,
       eligible: elig.length,
     },
     withdrawn: players.filter(function (p) { return p.withdrawn; }).map(pick_),
     attendNotPaid: players.filter(function (p) { return p.attend && !p.paid; }).map(pick_),
     missingNumber: players.filter(function (p) { return isLeagueEntrant_(p) && p.num == null; }).map(pick_),
     afternoon: players.filter(function (p) { return p.afternoon; }).map(function (p) { const o = pick_(p); o.attend = !!p.attend; return o; }),
+    femalePlayers: players.filter(function (p) { return p.female; }).map(function (p) { const o = pick_(p); o.attend = !!p.attend; return o; }),
     seedPlayers: players.filter(function (p) { return p.seed; }).map(function (p) { const o = pick_(p); o.attend = !!p.attend; return o; }),
     duplicates: duplicateNumbers_(players),
     leagues: Object.keys(leagueNos).map(Number).sort(function (a, b) { return a - b; }).map(function (no) {
