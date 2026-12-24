@@ -185,6 +185,12 @@
   .rc-chk.rcwd.on { border-color: #d05050; background: #fdecec; }
   .rc-chk.rcwd.on .box { background: #d05050; border-color: #d05050; }
   .rc-chk.pend { opacity: .55; cursor: wait; }
+  .rc-fee { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; padding: 10px 14px; border-radius: 10px; background: #fff7e8; border: 1px solid #f3d9a4; }
+  .rc-fee.paid { background: #eaf7ef; border-color: #a9dcbb; }
+  .rc-fee.none { background: #f6f7f9; border-color: var(--line); }
+  .rc-fee .lbl { font-weight: 700; }
+  .rc-fee .amt { font-size: 24px; font-weight: 800; color: #d9661f; }
+  .rc-fee.paid .amt { color: #2e9e5b; }
   .rc-num { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
   .rc-num label { font-weight: 600; }
   .rc-numin { width: 6em; font-size: 20px; padding: 8px 10px; border: 2px solid var(--line); border-radius: 10px; text-align: center; }

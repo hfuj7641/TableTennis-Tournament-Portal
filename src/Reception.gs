@@ -18,6 +18,21 @@ const RECEPTION_FIELDS = {
   num: { label: 'くじ番号', type: 'num' },
 };
 
+/** 小学生・中学生・高校生か（料金の区分。学年が空欄・大人・大学生などは大人料金） */
+function isChildFee_(grade) {
+  const g = String(grade == null ? '' : grade).replace(/\s/g, '');
+  return /小学|中学|高校|^[小中高][1-6１-６]?年?生?$/.test(g);
+}
+
+/** 料金表（設定シートの値） */
+function receptionFees_(s) {
+  const n = function (v, d) { const x = Number(v); return isFinite(x) && x >= 0 ? x : d; };
+  return {
+    adult: n(s.feeAdult, 1000), child: n(s.feeChild, 500),
+    closingAdult: n(s.feeClosingAdult, 500), closingChild: n(s.feeClosingChild, 100),
+  };
+}
+
 /** 受付用に1人分の値を読む（行の値から） */
 function receptionRow_(r, c, row) {
   const v = function (k) { return c[k] >= 0 ? r[c[k]] : ''; };
@@ -28,6 +43,7 @@ function receptionRow_(r, c, row) {
     name: String(v('name') == null ? '' : v('name')).trim(),
     kana: c.kana >= 0 ? String(v('kana') == null ? '' : v('kana')).trim() : '',
     team: teamLabel_(v('team'), v('grade')),
+    grade: gradeLabel_(v('grade')),
     attend: truthy_(v('attend')),
     paid: truthy_(v('paid')),
     afternoon: c.afternoon >= 0 ? truthy_(v('afternoon')) : false,
@@ -37,6 +53,7 @@ function receptionRow_(r, c, row) {
     num: num,
     numText: num != null ? String(num) : String(raw == null ? '' : raw).trim(), // 数字以外が書かれている場合も見せる
     league: String(v('league') == null ? '' : v('league')).trim(),
+    child: isChildFee_(gradeLabel_(v('grade'))),
   };
 }
 
@@ -54,12 +71,12 @@ function receptionList_() {
 
 function adminReceptionList(tid, pw) {
   useTournament_(tid);
-  checkAdmin_(pw);
+  const settings = checkAdmin_(pw);
   ensureKanaColumn_();
   ensureAfternoonColumn_();
   ensureClosingColumn_();
   ensureWithdrawColumn_();
-  return JSON.stringify({ players: receptionList_(), at: Utilities.formatDate(new Date(), 'Asia/Tokyo', 'HH:mm:ss') });
+  return JSON.stringify({ players: receptionList_(), fees: receptionFees_(settings), at: Utilities.formatDate(new Date(), 'Asia/Tokyo', 'HH:mm:ss') });
 }
 
 /**

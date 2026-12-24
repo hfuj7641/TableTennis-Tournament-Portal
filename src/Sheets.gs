@@ -23,6 +23,10 @@ const SETTING_DEFS = [
   { key: 'thirdPlace', label: '3位決定戦を行う', def: true, type: 'bool', desc: 'TRUE なら上位・下位トーナメントそれぞれで準決勝の敗者どうしの3位決定戦を行います' },
   { key: 'advanceCount', label: '上位トーナメント進出人数（各リーグ）', def: 2, type: 'int', desc: '各リーグの上位何名が上位トーナメントに進むか' },
   { key: 'autoAssignLate', label: '遅れて来た選手をリーグに自動追加', def: true, type: 'bool', desc: 'TRUE なら、リーグ作成後に参加確認が付いた選手を人数の少ないリーグへ自動で追加します（シード選手はシード選手のいないリーグへ）（くじ番号が空欄なら自動で付けます）' },
+  { key: 'feeAdult', label: '参加費（大人・大学生）', def: 1000, type: 'int', desc: '当日受付の画面に表示する参加費（円）' },
+  { key: 'feeChild', label: '参加費（小学生・中学生・高校生）', def: 500, type: 'int', desc: '「学年」が小学生・中学生・高校生の選手の参加費（円）' },
+  { key: 'feeClosingAdult', label: '打ち納めの追加料金（大人・大学生）', def: 500, type: 'int', desc: '「打ち納め参加」にチェックした選手に加える料金（円）' },
+  { key: 'feeClosingChild', label: '打ち納めの追加料金（小学生・中学生・高校生）', def: 100, type: 'int', desc: '小学生・中学生・高校生の打ち納めの追加料金（円）' },
   { key: 'adminPassword', label: '管理者パスワード', def: 'admin', type: 'string', desc: 'Web の管理者メニューに入るためのパスワード。必ず変更してください' },
   { key: 'entryCode', label: '選手入力パスコード', def: '', type: 'string', desc: '空欄なら不要。設定すると「選手用」に入るときに入力を求めます' },
 ];

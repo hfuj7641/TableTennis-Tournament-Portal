@@ -2034,7 +2034,7 @@
   function rcLoad(silent) {
     var p = call('adminReceptionList', S.tid, S.adminPw).then(function (d) {
       S.rc = S.rc && S.rc.tid === S.tid ? S.rc : { tid: S.tid, q: '', all: false, pending: {} };
-      S.rc.players = d.players; S.rc.at = d.at;
+      S.rc.players = d.players; S.rc.at = d.at; S.rc.fees = d.fees;
       return d;
     });
     if (!silent) p = p.catch(function (e) { showError(e); throw e; });
@@ -2089,10 +2089,28 @@
     }).join('');
     return '<div class="rc-card' + (p.attend ? ' ok' : '') + '" id="rc-' + p.row + '">' +
       '<div class="rc-name"><span class="nm">' + (p.kana ? '<ruby>' + esc(p.name) + '<rt>' + esc(p.kana) + '</rt></ruby>' : esc(p.name)) + '</span>' + (p.team ? '<span class="tm">' + esc(p.team) + '</span>' : '') + tags + '<span class="sp"></span><span class="small muted">行' + p.row + '</span></div>' +
-      '<div class="rc-btns">' + btns + '</div>' +
+      '<div class="rc-btns">' + btns + '</div>' + rcFeeHtml(p) +
       '<div class="rc-num"><label>くじ番号</label><input type="text" inputmode="numeric" class="rc-numin" id="rcn-' + p.row + '" data-row="' + p.row + '" data-name="' + esc(p.name) + '" value="' + esc(p.numText || '') + '" autocomplete="off"' + (pend.num ? ' disabled' : '') + '>' +
       '<button class="btn primary rc-mini" data-act="rc-num" data-row="' + p.row + '" data-name="' + esc(p.name) + '"' + (pend.num ? ' disabled' : '') + '>' + (pend.num ? '保存中…' : '番号を保存') + '</button>' +
       '<span class="small muted rc-numcur">' + (p.numText ? '現在: <b>' + esc(p.numText) + '</b>' : '未記入') + '</span></div></div>';
+  }
+
+  /** 支払い合計（参加確認で参加費、打ち納め参加で追加料金） */
+  function rcFeeHtml(p) {
+    var F = S.rc.fees;
+    if (!F) return '';
+    var yen = function (n) { return Number(n).toLocaleString('ja-JP') + '円'; };
+    var kind = p.child ? '小中高' : '大人';
+    var parts = [], total = 0;
+    if (p.attend) { var a = p.child ? F.child : F.adult; parts.push('参加費 ' + yen(a)); total += a; }
+    if (p.closing) { var c = p.child ? F.closingChild : F.closingAdult; parts.push('打ち納め +' + yen(c)); total += c; }
+    if (!parts.length) {
+      return '<div class="rc-fee none"><span class="lbl">お支払い</span><span class="small muted">参加確認にチェックすると金額を表示します（' + kind + '料金: 参加費 ' + yen(p.child ? F.child : F.adult) + '・打ち納め +' + yen(p.child ? F.closingChild : F.closingAdult) + '）</span></div>';
+    }
+    return '<div class="rc-fee' + (p.paid ? ' paid' : '') + '"><span class="lbl">お支払い</span>' +
+      '<span class="amt">' + yen(total) + '</span>' +
+      '<span class="small muted">' + esc(kind + '料金' + (p.grade ? '（' + p.grade + '）' : '（学年未入力）') + ': ' + parts.join(' ')) + '</span>' +
+      (p.paid ? '<span class="badge done">支払済</span>' : '<span class="badge progress">未払い</span>') + '</div>';
   }
 
   /** 1人分のカードだけ描き直す（入力中の他の欄を壊さない） */
