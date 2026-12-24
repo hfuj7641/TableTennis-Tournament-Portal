@@ -312,6 +312,7 @@
     if (v === 'participants') return renderParticipants();
     if (v === 'rules') return renderRules();
     if (v === 'mail') return renderMail();
+    if (v === 'reception') return renderReception();
     if (tourStatus() === '開催前' && v !== 'admin' && v !== 'tpreview') { S.view = 'home'; return renderHome(); }
     if (v === 'select') return renderSelect();
     if (v === 'league') return withLeague(renderLeague);
@@ -1690,6 +1691,9 @@
       (A.link ? '<button class="btn ghost" data-act="copy" data-text="' + esc(A.link) + '">🔗 この大会の直接リンクをコピー</button>' : '') + '</div>' +
       '<p class="small muted" style="margin:8px 0 0">結果の入力・修正や管理者の操作は、スプレッドシートの「<b>更新ログ</b>」シートに記録されます。</p></div>';
 
+    html += '<div class="section-title">当日受付</div><div class="card">' +
+      '<p class="small" style="margin-top:0">名前（苗字）で検索して、参加確認・支払確認などのチェックとくじ番号の記入ができます。複数のPCで同時に受付しても大丈夫です。</p>' +
+      '<button class="btn accent block" data-act="rc-open">📋 当日受付を開く</button></div>';
     var cst = s.status || '開催中';
     var stDesc = { '開催前': '参加者リストとルールのみ公開。試合の入力・閲覧はできません', '開催中': '試合の結果入力・閲覧ができます', '終了': '閲覧のみ。結果の入力はできません' };
     html += '<div class="section-title">公開ステータス</div><div class="card">' +
@@ -1993,6 +1997,168 @@
   function mailSelected() {
     var g = mailGroups();
     return g.list.filter(function (x) { return !S.mail.excluded[x.email.toLowerCase()]; });
+  }
+
+  /* ----- 当日受付 ----- */
+
+  var RC_FIELDS = [
+    { k: 'attend', label: '参加確認' },
+    { k: 'paid', label: '支払確認' },
+    { k: 'afternoon', label: '午後から参加' },
+    { k: 'withdrawn', label: 'トーナメント棄権' },
+    { k: 'closing', label: '打ち納め参加' },
+  ];
+
+  /** 検索用に正規化（空白を除く・全角英数→半角・カタカナ→ひらがな・小文字） */
+  function rcNorm(s) {
+    return String(s == null ? '' : s).replace(/[\s\u3000]/g, '')
+      .replace(/[Ａ-Ｚａ-ｚ０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); })
+      .replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); })
+      .toLowerCase();
+  }
+
+  function rcMatches(p, q) {
+    if (!q) return true;
+    if (/^\d+$/.test(q)) return String(p.num || '') === q || rcNorm(p.name).indexOf(q) >= 0;
+    return rcNorm(p.name).indexOf(q) >= 0 || rcNorm(p.team).indexOf(q) >= 0;
+  }
+
+  function rcFind(row, name) {
+    var R = S.rc;
+    if (!R) return null;
+    return R.players.filter(function (p) { return p.row === row && p.name === name; })[0] || null;
+  }
+
+  function rcLoad(silent) {
+    var p = call('adminReceptionList', S.tid, S.adminPw).then(function (d) {
+      S.rc = S.rc && S.rc.tid === S.tid ? S.rc : { tid: S.tid, q: '', all: false, pending: {} };
+      S.rc.players = d.players; S.rc.at = d.at;
+      return d;
+    });
+    if (!silent) p = p.catch(function (e) { showError(e); throw e; });
+    return p;
+  }
+
+  function renderReception() {
+    if (!S.admin) { go('home', {}, true); return; }
+    var html = topbar('当日受付', 'admin') + '<div class="wrap">';
+    if (!S.rc || S.rc.tid !== S.tid || !S.rc.players) {
+      app.innerHTML = html + '<div class="loading"><div class="spinner"></div>読み込み中…</div></div>';
+      rcLoad().then(function () { if (S.view === 'reception') render(); }).catch(function () { go('admin', {}, true); });
+      return;
+    }
+    var R = S.rc;
+    html += '<div class="rc-head card" style="margin-top:16px">' +
+      '<input class="search rc-search" id="rsearch" type="search" placeholder="苗字・名前・所属・くじ番号で検索" value="' + esc(R.q) + '" autocomplete="off" enterkeyhint="search">' +
+      '<div class="rc-summary" id="rsum">' + rcSummaryHtml() + '</div></div>';
+    html += '<div id="rlist">' + rcListHtml() + '</div></div>';
+    app.innerHTML = html;
+    var inp = document.getElementById('rsearch');
+    if (inp && !S.modalOpen) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) { /* ignore */ } }
+  }
+
+  function rcSummaryHtml() {
+    var ps = S.rc.players, n = ps.length;
+    var cnt = function (k) { return ps.filter(function (p) { return p[k]; }).length; };
+    return '<span>全 <b>' + n + '</b>名</span><span>参加確認 <b>' + cnt('attend') + '</b></span><span>支払確認 <b>' + cnt('paid') + '</b></span>' +
+      '<span>くじ番号あり <b>' + ps.filter(function (p) { return p.num; }).length + '</b></span>' +
+      '<span class="muted">' + esc(S.rc.at || '') + ' 時点 <button class="btn ghost rc-mini" data-act="rc-reload">🔄 最新にする</button></span>';
+  }
+
+  function rcListHtml() {
+    var R = S.rc, q = rcNorm(R.q);
+    if (!q && !R.all) {
+      return '<div class="card empty">苗字などを入力すると、該当する選手が表示されます。<div class="row-actions" style="justify-content:center"><button class="btn ghost" data-act="rc-all">全員を表示</button></div></div>';
+    }
+    var list = R.players.filter(function (p) { return rcMatches(p, q); });
+    if (!list.length) return '<div class="card empty">「' + esc(R.q) + '」に該当する選手がいません。</div>';
+    var head = '<p class="small muted" style="margin:10px 2px">' + list.length + '名' + (list.length > 1 ? '（<b>名前を確かめてから</b>操作してください）' : '') + '</p>';
+    return head + list.map(rcCardHtml).join('');
+  }
+
+  function rcCardHtml(p) {
+    var key = p.row + '|' + p.name;
+    var pend = S.rc.pending[key] || {};
+    var tags = (p.seed ? '<span class="badge star">★シード</span>' : '') + (p.league ? '<span class="badge none">リーグ' + esc(p.league) + '</span>' : '');
+    var btns = RC_FIELDS.map(function (f) {
+      var on = !!p[f.k];
+      return '<button class="rc-chk' + (on ? ' on' : '') + (f.k === 'withdrawn' && on ? ' rcwd' : '') + (pend[f.k] ? ' pend' : '') + '" data-act="rc-toggle" data-row="' + p.row + '" data-name="' + esc(p.name) + '" data-f="' + f.k + '"' + (pend[f.k] ? ' disabled' : '') + '>' +
+        '<span class="box">' + (on ? '✓' : '') + '</span>' + f.label + '</button>';
+    }).join('');
+    return '<div class="rc-card' + (p.attend ? ' ok' : '') + '" id="rc-' + p.row + '">' +
+      '<div class="rc-name"><span class="nm">' + esc(p.name) + '</span>' + (p.team ? '<span class="tm">' + esc(p.team) + '</span>' : '') + tags + '<span class="sp"></span><span class="small muted">行' + p.row + '</span></div>' +
+      '<div class="rc-btns">' + btns + '</div>' +
+      '<div class="rc-num"><label>くじ番号</label><input type="text" inputmode="numeric" class="rc-numin" id="rcn-' + p.row + '" data-row="' + p.row + '" data-name="' + esc(p.name) + '" value="' + esc(p.numText || '') + '" autocomplete="off"' + (pend.num ? ' disabled' : '') + '>' +
+      '<button class="btn primary rc-mini" data-act="rc-num" data-row="' + p.row + '" data-name="' + esc(p.name) + '"' + (pend.num ? ' disabled' : '') + '>' + (pend.num ? '保存中…' : '番号を保存') + '</button>' +
+      '<span class="small muted rc-numcur">' + (p.numText ? '現在: <b>' + esc(p.numText) + '</b>' : '未記入') + '</span></div></div>';
+  }
+
+  /** 1人分のカードだけ描き直す（入力中の他の欄を壊さない） */
+  function rcRedraw(p) {
+    var el = p && document.getElementById('rc-' + p.row);
+    if (el) el.outerHTML = rcCardHtml(p);
+    var sm = document.getElementById('rsum');
+    if (sm) sm.innerHTML = rcSummaryHtml();
+  }
+
+  function rcReplace(np) {
+    var R = S.rc;
+    for (var i = 0; i < R.players.length; i++) {
+      if (R.players[i].row === np.row) { R.players[i] = np; return np; }
+    }
+    R.players.push(np);
+    return np;
+  }
+
+  function rcSend(p, field, value, expected, extra) {
+    var key = p.row + '|' + p.name;
+    S.rc.pending[key] = S.rc.pending[key] || {};
+    S.rc.pending[key][field] = true;
+    rcRedraw(p);
+    var q = { row: p.row, name: p.name, field: field, value: value, expected: expected };
+    if (extra) for (var k in extra) q[k] = extra[k];
+    return callWithRetry('adminReceptionSet', [S.tid, S.adminPw, q, clientMeta()]).then(function (r) {
+      delete S.rc.pending[key][field];
+      if (r.moved) {
+        toast(r.message);
+        S.rc.players = r.players;
+        document.getElementById('rlist').innerHTML = rcListHtml();
+        return;
+      }
+      if (r.needConfirm) {
+        rcRedraw(p);
+        return modal({ title: 'くじ番号を変更しますか？', icon: '⚠️', html: '<p>' + esc(r.message) + '</p>',
+          buttons: [{ label: 'やめる', value: false, cls: 'ghost' }, { label: '変更する', value: true, cls: 'danger' }] }).then(function (ok) {
+          if (ok) return rcSend(p, field, value, expected, { confirmLeague: true });
+          var inp = document.getElementById('rcn-' + p.row); if (inp) inp.value = p.numText || '';
+        });
+      }
+      var np = rcReplace(r.player);
+      rcRedraw(np);
+      if (r.conflict) {
+        alertBox('他のPCで先に変更されました', '<p>「' + esc(np.name) + '」さんの情報は、別のPCで変更されていました。<b>最新の状態</b>を表示しています。必要なら、もう一度操作してください。</p>', '🔄');
+        return;
+      }
+      var lbl = field === 'num' ? 'くじ番号' : RC_FIELDS.filter(function (f) { return f.k === field; })[0].label;
+      toast(np.name + ' さん: ' + lbl + (field === 'num' ? (np.numText ? ' ' + np.numText + ' を保存' : 'を消去') : (np[field] ? ' ✓' : ' を外しました')));
+    }).catch(function (e) {
+      delete S.rc.pending[key][field];
+      rcRedraw(p);
+      if (field === 'num') { var inp = document.getElementById('rcn-' + p.row); if (inp) inp.value = value; }
+      showError(e);
+    });
+  }
+
+  function rcSaveNum(row, name) {
+    var p = rcFind(row, name);
+    var inp = document.getElementById('rcn-' + row);
+    if (!p || !inp) return;
+    var v = inp.value.trim().replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); });
+    if (v === (p.numText || '')) { toast('変更はありません'); return; }
+    if (v && !/^\d+$/.test(v)) { alertBox('くじ番号', '<p>くじ番号は数字で入力してください。</p>'); return; }
+    var dup = v && S.rc.players.filter(function (o) { return o.row !== p.row && String(o.num || '') === v; })[0];
+    if (dup) { alertBox('番号が重複しています', '<p>くじ番号 <b>' + esc(v) + '</b> は「' + esc(dup.name) + '」さんが使っています。</p>', '⚠️'); return; }
+    rcSend(p, 'num', v, p.numText || '');
   }
 
   function renderMail() {
@@ -2501,6 +2667,31 @@
         }).catch(function () {});
         break;
       }
+      case 'rc-open':
+        go('reception', {});
+        break;
+      case 'rc-all':
+        S.rc.all = true;
+        document.getElementById('rlist').innerHTML = rcListHtml();
+        break;
+      case 'rc-reload':
+        rcLoad().then(function () {
+          if (S.view !== 'reception') return;
+          document.getElementById('rlist').innerHTML = rcListHtml();
+          document.getElementById('rsum').innerHTML = rcSummaryHtml();
+          toast('最新の状態にしました');
+        }).catch(function () {});
+        break;
+      case 'rc-toggle': {
+        var rp = rcFind(Number(el.getAttribute('data-row')), el.getAttribute('data-name'));
+        var rf = el.getAttribute('data-f');
+        if (!rp || (S.rc.pending[rp.row + '|' + rp.name] || {})[rf]) break;
+        rcSend(rp, rf, !rp[rf], !!rp[rf]);
+        break;
+      }
+      case 'rc-num':
+        rcSaveNum(Number(el.getAttribute('data-row')), el.getAttribute('data-name'));
+        break;
       case 'mail-open':
         S.mail = null;
         go('mail', {});
@@ -2617,6 +2808,11 @@
         return;
       }
     }
+    if (t.id === 'rsearch' && S.rc) {
+      S.rc.q = t.value;
+      document.getElementById('rlist').innerHTML = rcListHtml();
+      return;
+    }
     if (t.id === 'psearch' && S.participants) {
       S.psearch = t.value;
       document.getElementById('plist').innerHTML = participantsListHtml(S.participants, t.value.trim().toLowerCase());
@@ -2664,6 +2860,11 @@
 
   // Enter キーで次の入力欄へ
   document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229 && ev.target.classList && ev.target.classList.contains('rc-numin')) {
+      ev.preventDefault();
+      rcSaveNum(Number(ev.target.getAttribute('data-row')), ev.target.getAttribute('data-name'));
+      return;
+    }
     if (ev.key !== 'Enter' || ev.isComposing || ev.keyCode === 229 || !ev.target.hasAttribute || !ev.target.hasAttribute('data-set')) return;
     ev.preventDefault();
     var inputs = Array.prototype.slice.call(app.querySelectorAll('input[data-set]'));
@@ -2750,6 +2951,27 @@
         window.scrollTo(0, y);
         bw = document.getElementById('bracket-wrap');
         if (bw) bw.scrollLeft = x;
+      }).catch(function () {});
+    } else if (S.view === 'reception' && S.rc) {
+      // 他のPCの変更を取り込む（くじ番号の入力中・保存中は待つ）
+      var ae = document.activeElement;
+      if (ae && ae.classList && ae.classList.contains('rc-numin')) return;
+      // 番号を入力したまま保存していない欄があれば待つ
+      var unsaved = Array.prototype.some.call(document.querySelectorAll('.rc-numin'), function (x) {
+        var pp = rcFind(Number(x.getAttribute('data-row')), x.getAttribute('data-name'));
+        return pp && x.value.trim() !== (pp.numText || '');
+      });
+      if (unsaved) return;
+      rcLoad(true).then(function () {
+        if (S.view !== 'reception' || S.modalOpen) return;
+        var a2 = document.activeElement;
+        if (a2 && a2.classList && a2.classList.contains('rc-numin')) return;
+        var busyNow = Object.keys(S.rc.pending).some(function (k) { return Object.keys(S.rc.pending[k]).length; });
+        if (busyNow) return;
+        keepScroll(function () {
+          document.getElementById('rlist').innerHTML = rcListHtml();
+          document.getElementById('rsum').innerHTML = rcSummaryHtml();
+        });
       }).catch(function () {});
     } else if (S.view === 'select') {
       loadBoot(true).then(function () {

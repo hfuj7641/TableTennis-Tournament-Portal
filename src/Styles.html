@@ -163,6 +163,30 @@
   tr.adv td { background: #fffbea; }
   tr.adv td.name { background: #fffbea; }
   .cross td.cell { min-width: 58px; padding: 0; }
+  /* 当日受付 */
+  .badge.star { background: #fff3c4; color: #8a6200; }
+  .rc-search { font-size: 18px; padding: 12px 14px; }
+  .rc-summary { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 10px; font-size: 13px; }
+  .rc-mini { min-height: auto; padding: 4px 10px; font-size: 13px; }
+  .rc-card { background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 0 0 22px; box-shadow: 0 2px 6px rgba(0,0,0,.05); }
+  .rc-card.ok { border-color: #8fd0a4; }
+  .rc-card + .rc-card { position: relative; }
+  .rc-card + .rc-card::before { content: ''; position: absolute; left: 10%; right: 10%; top: -12px; border-top: 1px dashed var(--line); }
+  .rc-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .rc-name .nm { font-size: 20px; font-weight: 700; }
+  .rc-name .tm { color: var(--muted); font-size: 14px; }
+  .rc-name .sp { flex: 1; }
+  .rc-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(122px, 1fr)); gap: 10px; }
+  .rc-chk { display: flex; align-items: center; gap: 8px; padding: 12px 10px; border-radius: 10px; border: 2px solid var(--line); background: #fafafa; font-size: 15px; font-weight: 600; cursor: pointer; text-align: left; color: inherit; }
+  .rc-chk .box { width: 24px; height: 24px; flex: none; border-radius: 6px; border: 2px solid #9aa3ad; background: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; color: #fff; }
+  .rc-chk.on { border-color: #2e9e5b; background: #eaf7ef; }
+  .rc-chk.on .box { background: #2e9e5b; border-color: #2e9e5b; }
+  .rc-chk.rcwd.on { border-color: #d05050; background: #fdecec; }
+  .rc-chk.rcwd.on .box { background: #d05050; border-color: #d05050; }
+  .rc-chk.pend { opacity: .55; cursor: wait; }
+  .rc-num { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .rc-num label { font-weight: 600; }
+  .rc-numin { width: 6em; font-size: 20px; padding: 8px 10px; border: 2px solid var(--line); border-radius: 10px; text-align: center; }
   /* No.1決定戦のランキング（管理者画面） */
   .sp-box { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
   .sp-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
