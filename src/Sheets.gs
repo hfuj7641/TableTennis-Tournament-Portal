@@ -28,7 +28,7 @@ const SETTING_DEFS = [
 ];
 
 // 「メールアドレス」は管理者用（Web には表示しない・送らない）
-const PLAYER_HEADERS = ['名前', '所属', '学年', '参加確認', '支払確認', 'くじ番号', 'リーグ', '備考', 'トーナメント棄権', 'シード選手', '午後から参加', '打ち納め参加', '女性', 'メールアドレス'];
+const PLAYER_HEADERS = ['名前', 'ふりがな', '所属', '学年', '参加確認', '支払確認', 'くじ番号', 'リーグ', '備考', 'トーナメント棄権', 'シード選手', '午後から参加', '打ち納め参加', '女性', 'メールアドレス'];
 const LEAGUE_HEADERS = ['リーグ', 'くじ番号', '名前', '所属'];
 const STANDING_HEADERS = ['リーグ', '順位', 'くじ番号', '名前', '所属', '試合数', '勝', '敗', '勝率', '獲得セット', '失セット', 'セット率', '得点', '失点', '進出先', '状態'];
 
@@ -92,6 +92,7 @@ function setupSheets_() {
   ensureClosingColumn_();
   ensureFemaleColumn_();
   ensureGradeColumn_();
+  ensureKanaColumn_();
   ensureEmailColumn_(true);
 
   // リーグ（システムが書き込む）
@@ -236,6 +237,7 @@ function playerColumns_(sh) {
   };
   const c = {
     name: find(['名前', '氏名', '選手名']),
+    kana: find(['ふりがな', 'フリガナ', 'よみがな', 'ヨミガナ', '読み', 'よみ', 'カナ', 'かな']), // 当日受付の検索用
     team: find(['所属', 'チーム', 'クラブ']),
     grade: find(['学年']),
     email: find(['メールアドレス', 'メアド', 'メール', 'Eメール', 'email', 'Email', 'E-mail']),
@@ -345,6 +347,16 @@ function ensureEmailColumn_(applyRule) {
     // 入力規則が設定できなくても動作には影響しない
   }
   return added;
+}
+
+/** 「ふりがな」列が無ければ追加する（当日受付で、ひらがなの苗字で検索するため） */
+function ensureKanaColumn_() {
+  const sh = sheet_(SHEET.PLAYERS);
+  const c = playerColumns_(sh);
+  if (c.kana >= 0) return false;
+  const col = Math.max(sh.getLastColumn(), 1) + 1;
+  sh.getRange(1, col).setValue('ふりがな').setFontWeight('bold').setBackground('#e8eef7');
+  return true;
 }
 
 function ensureGradeColumn_() {

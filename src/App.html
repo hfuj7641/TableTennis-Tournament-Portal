@@ -1692,7 +1692,7 @@
       '<p class="small muted" style="margin:8px 0 0">結果の入力・修正や管理者の操作は、スプレッドシートの「<b>更新ログ</b>」シートに記録されます。</p></div>';
 
     html += '<div class="section-title">当日受付</div><div class="card">' +
-      '<p class="small" style="margin-top:0">名前（苗字）で検索して、参加確認・支払確認などのチェックとくじ番号の記入ができます。複数のPCで同時に受付しても大丈夫です。</p>' +
+      '<p class="small" style="margin-top:0">苗字（漢字・ひらがな）で検索して、参加確認・支払確認などのチェックとくじ番号の記入ができます。複数のPCで同時に受付しても大丈夫です。</p>' +
       '<button class="btn accent block" data-act="rc-open">📋 当日受付を開く</button></div>';
     var cst = s.status || '開催中';
     var stDesc = { '開催前': '参加者リストとルールのみ公開。試合の入力・閲覧はできません', '開催中': '試合の結果入力・閲覧ができます', '終了': '閲覧のみ。結果の入力はできません' };
@@ -2011,7 +2011,9 @@
 
   /** 検索用に正規化（空白を除く・全角英数→半角・カタカナ→ひらがな・小文字） */
   function rcNorm(s) {
-    return String(s == null ? '' : s).replace(/[\s\u3000]/g, '')
+    var t = String(s == null ? '' : s);
+    try { t = t.normalize('NFKC'); } catch (e) { /* 古いブラウザ */ }
+    return t.replace(/[\s\u3000]/g, '')
       .replace(/[Ａ-Ｚａ-ｚ０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); })
       .replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); })
       .toLowerCase();
@@ -2020,7 +2022,7 @@
   function rcMatches(p, q) {
     if (!q) return true;
     if (/^\d+$/.test(q)) return String(p.num || '') === q || rcNorm(p.name).indexOf(q) >= 0;
-    return rcNorm(p.name).indexOf(q) >= 0 || rcNorm(p.team).indexOf(q) >= 0;
+    return rcNorm(p.name).indexOf(q) >= 0 || rcNorm(p.kana).indexOf(q) >= 0 || rcNorm(p.team).indexOf(q) >= 0;
   }
 
   function rcFind(row, name) {
@@ -2049,7 +2051,7 @@
     }
     var R = S.rc;
     html += '<div class="rc-head card" style="margin-top:16px">' +
-      '<input class="search rc-search" id="rsearch" type="search" placeholder="苗字・名前・所属・くじ番号で検索" value="' + esc(R.q) + '" autocomplete="off" enterkeyhint="search">' +
+      '<input class="search rc-search" id="rsearch" type="search" placeholder="苗字（漢字・ひらがな）・所属・くじ番号で検索" value="' + esc(R.q) + '" autocomplete="off" enterkeyhint="search">' +
       '<div class="rc-summary" id="rsum">' + rcSummaryHtml() + '</div></div>';
     html += '<div id="rlist">' + rcListHtml() + '</div></div>';
     app.innerHTML = html;
@@ -2086,7 +2088,7 @@
         '<span class="box">' + (on ? '✓' : '') + '</span>' + f.label + '</button>';
     }).join('');
     return '<div class="rc-card' + (p.attend ? ' ok' : '') + '" id="rc-' + p.row + '">' +
-      '<div class="rc-name"><span class="nm">' + esc(p.name) + '</span>' + (p.team ? '<span class="tm">' + esc(p.team) + '</span>' : '') + tags + '<span class="sp"></span><span class="small muted">行' + p.row + '</span></div>' +
+      '<div class="rc-name"><span class="nm">' + (p.kana ? '<ruby>' + esc(p.name) + '<rt>' + esc(p.kana) + '</rt></ruby>' : esc(p.name)) + '</span>' + (p.team ? '<span class="tm">' + esc(p.team) + '</span>' : '') + tags + '<span class="sp"></span><span class="small muted">行' + p.row + '</span></div>' +
       '<div class="rc-btns">' + btns + '</div>' +
       '<div class="rc-num"><label>くじ番号</label><input type="text" inputmode="numeric" class="rc-numin" id="rcn-' + p.row + '" data-row="' + p.row + '" data-name="' + esc(p.name) + '" value="' + esc(p.numText || '') + '" autocomplete="off"' + (pend.num ? ' disabled' : '') + '>' +
       '<button class="btn primary rc-mini" data-act="rc-num" data-row="' + p.row + '" data-name="' + esc(p.name) + '"' + (pend.num ? ' disabled' : '') + '>' + (pend.num ? '保存中…' : '番号を保存') + '</button>' +

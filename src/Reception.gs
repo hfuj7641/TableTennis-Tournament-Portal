@@ -26,6 +26,7 @@ function receptionRow_(r, c, row) {
   return {
     row: row,
     name: String(v('name') == null ? '' : v('name')).trim(),
+    kana: c.kana >= 0 ? String(v('kana') == null ? '' : v('kana')).trim() : '',
     team: teamLabel_(v('team'), v('grade')),
     attend: truthy_(v('attend')),
     paid: truthy_(v('paid')),
@@ -54,6 +55,7 @@ function receptionList_() {
 function adminReceptionList(tid, pw) {
   useTournament_(tid);
   checkAdmin_(pw);
+  ensureKanaColumn_();
   ensureAfternoonColumn_();
   ensureClosingColumn_();
   ensureWithdrawColumn_();
