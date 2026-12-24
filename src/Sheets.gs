@@ -203,6 +203,19 @@ function labelOf_(key) {
   return key;
 }
 
+/** 「設定」シートに無い項目だけを、初期値で一番下に追加する（既存の行は変更しない） */
+function ensureSettingRows_() {
+  const sh = ss_().getSheetByName(SHEET.SETTINGS);
+  if (!sh) return false;
+  const have = {};
+  sh.getDataRange().getValues().forEach(function (r) { have[String(r[0]).trim()] = true; });
+  const add = SETTING_DEFS.filter(function (d) { return !have[d.label]; })
+    .map(function (d) { return [d.label, cellValue_(d, d.def), d.desc]; });
+  if (!add.length) return false;
+  sh.getRange(sh.getLastRow() + 1, 1, add.length, 3).setValues(add);
+  return true;
+}
+
 function saveSettings_(input) {
   const cur = getSettings_();
   const next = {};

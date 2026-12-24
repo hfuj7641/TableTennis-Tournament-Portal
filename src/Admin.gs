@@ -24,6 +24,7 @@ function adminGetData(tid, pw, autoAdded) {
   ensureChangeTrigger_(); // 並べ替えなどでもキャッシュを破棄するトリガー（既存の大会用）
   if (!autoAdded) autoAdded = autoAssignLatePlayers_().added;
   // 列を追加したら表示データを作り直す
+  ensureSettingRows_(); // 新しい設定項目（参加費など）を「設定」シートに追加
   if (ensureWithdrawColumn_() | ensureSeedColumn_() | ensureAfternoonColumn_() | ensureClosingColumn_() | ensureFemaleColumn_() | ensureGradeColumn_() | ensureKanaColumn_() | ensureEmailColumn_()) clearCache_();
   syncWithdrawals_();
   const players = readPlayers_();
