@@ -30,6 +30,7 @@ function receptionFees_(s) {
   return {
     adult: n(s.feeAdult, 1000), child: n(s.feeChild, 500),
     closingAdult: n(s.feeClosingAdult, 500), closingChild: n(s.feeClosingChild, 100),
+    exempt: String(s.feeExemptTeams == null ? '' : s.feeExemptTeams).split(/[,、，\n]/).map(function (x) { return x.trim(); }).filter(String),
   };
 }
 
@@ -43,6 +44,7 @@ function receptionRow_(r, c, row) {
     name: String(v('name') == null ? '' : v('name')).trim(),
     kana: c.kana >= 0 ? String(v('kana') == null ? '' : v('kana')).trim() : '',
     team: teamLabel_(v('team'), v('grade')),
+    teamRaw: String(v('team') == null ? '' : v('team')).trim(),
     grade: gradeLabel_(v('grade')),
     attend: truthy_(v('attend')),
     paid: truthy_(v('paid')),

@@ -27,6 +27,7 @@ const SETTING_DEFS = [
   { key: 'feeChild', label: '参加費（小学生・中学生・高校生）', def: 500, type: 'int', desc: '「学年」が小学生・中学生・高校生の選手の参加費（円）' },
   { key: 'feeClosingAdult', label: '打ち納めの追加料金（大人・大学生）', def: 500, type: 'int', desc: '「打ち納め参加」にチェックした選手に加える料金（円）' },
   { key: 'feeClosingChild', label: '打ち納めの追加料金（小学生・中学生・高校生）', def: 100, type: 'int', desc: '小学生・中学生・高校生の打ち納めの追加料金（円）' },
+  { key: 'feeExemptTeams', label: '参加費を免除する所属', def: 'Dynamic ピンポンズ Jr.', type: 'string', desc: 'この所属の選手は参加費・打ち納めの料金が0円（当日受付の表示）。複数ある場合は「,」で区切る。空白・全角半角・大文字小文字の違いは無視します' },
   { key: 'adminPassword', label: '管理者パスワード', def: 'admin', type: 'string', desc: 'Web の管理者メニューに入るためのパスワード。必ず変更してください' },
   { key: 'entryCode', label: '選手入力パスコード', def: '', type: 'string', desc: '空欄なら不要。設定すると「選手用」に入るときに入力を求めます' },
 ];

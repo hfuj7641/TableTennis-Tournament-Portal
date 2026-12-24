@@ -2101,6 +2101,11 @@
     if (!F) return '';
     var yen = function (n) { return Number(n).toLocaleString('ja-JP') + '円'; };
     var kind = p.child ? '小中高' : '大人';
+    var ex = (F.exempt || []).filter(function (t) { var a = rcNorm(t); return a && rcNorm(p.teamRaw).indexOf(a) >= 0; })[0];
+    if (ex) {
+      return '<div class="rc-fee paid exempt"><span class="lbl">お支払い</span><span class="amt">0円</span>' +
+        '<span class="small muted">参加費・打ち納めとも免除（所属: ' + esc(ex) + '）</span><span class="badge done">免除</span></div>';
+    }
     var parts = [], total = 0;
     if (p.attend) { var a = p.child ? F.child : F.adult; parts.push('参加費 ' + yen(a)); total += a; }
     if (p.closing) { var c = p.child ? F.closingChild : F.closingAdult; parts.push('打ち納め +' + yen(c)); total += c; }
