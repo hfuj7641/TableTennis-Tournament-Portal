@@ -2090,7 +2090,7 @@
     return '<div class="rc-card' + (p.attend ? ' ok' : '') + '" id="rc-' + p.row + '">' +
       '<div class="rc-name"><span class="nm">' + (p.kana ? '<ruby>' + esc(p.name) + '<rt>' + esc(p.kana) + '</rt></ruby>' : esc(p.name)) + '</span>' + (p.team ? '<span class="tm">' + esc(p.team) + '</span>' : '') + tags + '<span class="sp"></span><span class="small muted">行' + p.row + '</span></div>' +
       '<div class="rc-btns">' + btns + '</div>' + rcFeeHtml(p) +
-      '<div class="rc-num"><label>くじ番号</label><input type="text" inputmode="numeric" class="rc-numin" id="rcn-' + p.row + '" data-row="' + p.row + '" data-name="' + esc(p.name) + '" value="' + esc(p.numText || '') + '" autocomplete="off"' + (pend.num ? ' disabled' : '') + '>' +
+      '<div class="rc-num"><label>くじ番号</label><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" data-num="1" class="rc-numin" id="rcn-' + p.row + '" data-row="' + p.row + '" data-name="' + esc(p.name) + '" value="' + esc(p.numText || '') + '" autocomplete="off"' + (pend.num ? ' disabled' : '') + '>' +
       '<button class="btn primary rc-mini" data-act="rc-num" data-row="' + p.row + '" data-name="' + esc(p.name) + '"' + (pend.num ? ' disabled' : '') + '>' + (pend.num ? '保存中…' : '番号を保存') + '</button>' +
       '<span class="small muted rc-numcur">' + (p.numText ? '現在: <b>' + esc(p.numText) + '</b>' : '未記入') + '</span></div></div>';
   }
@@ -2178,7 +2178,8 @@
     var p = rcFind(row, name);
     var inp = document.getElementById('rcn-' + row);
     if (!p || !inp) return;
-    var v = inp.value.trim().replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); });
+    var v = toDigits(inp.value.trim(), 3); // 全角→半角、数字以外は除く
+    inp.value = v;
     if (v === (p.numText || '')) { toast('変更はありません'); return; }
     if (v && !/^\d+$/.test(v)) { alertBox('くじ番号', '<p>くじ番号は数字で入力してください。</p>'); return; }
     var dup = v && S.rc.players.filter(function (o) { return o.row !== p.row && String(o.num || '') === v; })[0];

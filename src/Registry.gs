@@ -317,6 +317,44 @@ function ensureChangeTrigger_() {
 }
 
 /** インストール型 onEdit / onChange トリガーのハンドラ */
+/**
+ * スプレッドシートを直接編集したときに、数字の欄に全角で入力された値を半角の数値にする。
+ * 対象: 「参加者」シートの くじ番号・学年（数字だけの場合）、「設定」シートの数値の項目。
+ * 数字以外の文字が混ざっている場合は、全角数字を半角にするだけ（文字は消さない）。
+ */
+function normalizeNumberCells_(range) {
+  if (!range) return;
+  const sh = range.getSheet();
+  const name = sh.getName();
+  const toHalf = function (v) {
+    return String(v).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); }).replace(/\u3000/g, ' ').trim();
+  };
+  const fix = function (cell) {
+    const v = cell.getValue();
+    if (typeof v !== 'string' || !/[０-９]/.test(v)) return;
+    const h = toHalf(v);
+    cell.setValue(/^\d+$/.test(h) ? Number(h) : h);
+  };
+  if (range.getNumRows() * range.getNumColumns() > 2000) return; // 大きな貼り付けは対象外
+  if (name === SHEET.PLAYERS) {
+    const c = playerColumns_(sh);
+    [c.num, c.grade].forEach(function (idx) {
+      if (idx < 0) return;
+      const col = idx + 1;
+      if (col < range.getColumn() || col > range.getLastColumn()) return;
+      const top = Math.max(range.getRow(), 2);
+      for (let r = top; r <= range.getLastRow(); r++) fix(sh.getRange(r, col));
+    });
+  } else if (name === SHEET.SETTINGS) {
+    if (range.getColumn() > 2 || range.getLastColumn() < 2) return;
+    const numLabels = {};
+    SETTING_DEFS.forEach(function (d) { if (d.type === 'int' || d.type === 'sets') numLabels[d.label] = true; });
+    for (let r = Math.max(range.getRow(), 2); r <= range.getLastRow(); r++) {
+      if (numLabels[String(sh.getRange(r, 1).getValue()).trim()]) fix(sh.getRange(r, 2));
+    }
+  }
+}
+
 function handleTournamentEdit(e) {
   try {
     if (e && e.changeType === 'EDIT') return; // セルの編集は onEdit 側で処理する（二重に動かさない）
@@ -327,6 +365,7 @@ function handleTournamentEdit(e) {
     CTX.ssId = t.ssId;
     CTX.ss = e.source;
     clearCache_();
+    normalizeNumberCells_(e.range); // 全角数字で入力されたくじ番号・設定の数字を半角に
     // 参加者シートの編集なら、遅れて来た選手をリーグへ自動追加
     if (e.range && e.range.getSheet().getName() === SHEET.PLAYERS) {
       autoAssignLatePlayers_();
