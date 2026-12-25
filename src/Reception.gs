@@ -161,3 +161,94 @@ function adminReceptionSet(tid, pw, q) {
     lock.releaseLock();
   }
 }
+
+/**
+ * 1人分の変更（チェック・くじ番号）をまとめて保存する。
+ * q = { row, name, changes: { field: { value, expected } }, confirmLeague }
+ * 1つでも他のPCが先に変えた項目があれば、何も書き込まずに最新を返す（conflict）。
+ */
+function adminReceptionSave(tid, pw, q) {
+  useTournament_(tid);
+  checkAdmin_(pw);
+  q = q || {};
+  const changes = q.changes || {};
+  const fields = Object.keys(changes).filter(function (k) { return RECEPTION_FIELDS[k]; });
+  if (!fields.length) throw new Error('変更がありません。');
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('ただいま混み合っています。少し待ってからもう一度「保存」を押してください。');
+  try {
+    if (fields.indexOf('afternoon') >= 0) ensureAfternoonColumn_();
+    if (fields.indexOf('closing') >= 0) ensureClosingColumn_();
+    if (fields.indexOf('withdrawn') >= 0) ensureWithdrawColumn_();
+    const sh = sheet_(SHEET.PLAYERS);
+    const c = playerColumns_(sh);
+    const values = sh.getDataRange().getValues();
+    const name = String(q.name || '').trim();
+
+    // 行を名前で確かめる（並べ替え・行の追加で位置が変わっていたら名前で探し直す）
+    let row = Number(q.row) || 0;
+    const nameAt = function (r) { return r >= 2 && r <= values.length ? String(values[r - 1][c.name] == null ? '' : values[r - 1][c.name]).trim() : ''; };
+    if (!name || nameAt(row) !== name) {
+      const hits = [];
+      for (let i = 1; i < values.length; i++) if (nameAt(i + 1) === name) hits.push(i + 1);
+      if (hits.length !== 1) {
+        return JSON.stringify({ moved: true, message: hits.length ? '同じ名前の選手が複数います。一覧を読み込み直しました。もう一度操作してください。' : '「' + name + '」さんが見つかりません。シートが変更された可能性があります。一覧を読み込み直しました。', players: receptionList_() });
+      }
+      row = hits[0];
+    }
+    const cur = receptionRow_(values[row - 1], c, row);
+
+    // 他のPCが先に変更していないか（1項目でも違えば保存しない）
+    const conflicts = fields.filter(function (k) {
+      const f = RECEPTION_FIELDS[k];
+      const now = f.type === 'check' ? !!cur[k] : cur.numText;
+      const exp = f.type === 'check' ? !!changes[k].expected : String(changes[k].expected == null ? '' : changes[k].expected).trim();
+      return now !== exp;
+    });
+    if (conflicts.length) {
+      return JSON.stringify({ conflict: true, fields: conflicts.map(function (k) { return RECEPTION_FIELDS[k].label; }), player: cur });
+    }
+
+    // 書き込む値を決める（くじ番号の検査）
+    const writes = [], logs = [];
+    fields.forEach(function (k) {
+      const f = RECEPTION_FIELDS[k];
+      if (c[k] < 0) throw new Error('「参加者」シートに「' + f.label + '」の列がありません。');
+      if (f.type === 'check') {
+        const v = !!changes[k].value;
+        if (v === !!cur[k]) return;
+        writes.push([c[k] + 1, v]);
+        logs.push(f.label + ': ' + (cur[k] ? '✓' : '－') + '→' + (v ? '✓' : '－'));
+        cur[k] = v;
+      } else {
+        const s = String(changes[k].value == null ? '' : changes[k].value).trim();
+        let n = null;
+        if (s !== '') {
+          n = toNum_(s);
+          if (n == null) throw new Error('くじ番号は1以上の数字で入力してください。');
+          for (let i = 1; i < values.length; i++) {
+            if (i + 1 === row) continue;
+            const o = receptionRow_(values[i], c, i + 1);
+            if (o.name && o.num === n) throw new Error('くじ番号 ' + n + ' は「' + o.name + '」さんが使っています。別の番号にしてください。');
+          }
+        }
+        const after = n == null ? '' : String(n);
+        if (after === cur.numText) return;
+        if (cur.league && !q.confirmLeague) throw new Error('「' + cur.name + '」さんは既にリーグ' + cur.league + 'に入っています。くじ番号を変更する場合は確認画面で変更を選んでください。');
+        writes.push([c[k] + 1, n == null ? '' : n]);
+        logs.push('くじ番号: ' + (cur.numText || '空欄') + '→' + (after || '空欄'));
+        cur.num = n; cur.numText = after;
+      }
+    });
+    if (!writes.length) return JSON.stringify({ ok: true, player: cur, nothing: true });
+
+    writes.forEach(function (w) { sh.getRange(row, w[0]).setValue(w[1]); });
+    writeLog_([{ kind: '受付', id: '行' + row, label: cur.name, action: '受付の変更を保存', after: logs.join(' / ') }], metaFrom_(arguments));
+    clearCache_();
+    SpreadsheetApp.flush();
+    return JSON.stringify({ ok: true, player: cur });
+  } finally {
+    lock.releaseLock();
+  }
+}

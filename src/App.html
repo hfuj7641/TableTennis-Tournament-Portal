@@ -1692,7 +1692,7 @@
       '<p class="small muted" style="margin:8px 0 0">結果の入力・修正や管理者の操作は、スプレッドシートの「<b>更新ログ</b>」シートに記録されます。</p></div>';
 
     html += '<div class="section-title">当日受付</div><div class="card">' +
-      '<p class="small" style="margin-top:0">苗字（漢字・ひらがな）で検索して、参加確認・支払確認などのチェックとくじ番号の記入ができます。複数のPCで同時に受付しても大丈夫です。</p>' +
+      '<p class="small" style="margin-top:0">苗字（漢字・ひらがな）で検索して、参加確認・支払確認などのチェックとくじ番号を入れ、選手ごとに「保存」します（保存前に変更内容を確認）。複数のPCで同時に受付しても大丈夫です。</p>' +
       '<button class="btn accent block" data-act="rc-open">📋 当日受付を開く</button></div>';
     var cst = s.status || '開催中';
     var stDesc = { '開催前': '参加者リストとルールのみ公開。試合の入力・閲覧はできません', '開催中': '試合の結果入力・閲覧ができます', '終了': '閲覧のみ。結果の入力はできません' };
@@ -2033,7 +2033,7 @@
 
   function rcLoad(silent) {
     var p = call('adminReceptionList', S.tid, S.adminPw).then(function (d) {
-      S.rc = S.rc && S.rc.tid === S.tid ? S.rc : { tid: S.tid, q: '', all: false, pending: {} };
+      S.rc = S.rc && S.rc.tid === S.tid ? S.rc : { tid: S.tid, q: '', all: false, draft: {}, saving: {} };
       S.rc.players = d.players; S.rc.at = d.at; S.rc.fees = d.fees;
       return d;
     });
@@ -2064,6 +2064,7 @@
     var cnt = function (k) { return ps.filter(function (p) { return p[k]; }).length; };
     return '<span>全 <b>' + n + '</b>名</span><span>参加確認 <b>' + cnt('attend') + '</b></span><span>支払確認 <b>' + cnt('paid') + '</b></span>' +
       '<span>くじ番号あり <b>' + ps.filter(function (p) { return p.num; }).length + '</b></span>' +
+      (rcDirtyCount() ? '<span class="rc-state warn">⚠️ 未保存 ' + rcDirtyCount() + '名</span>' : '') +
       '<span class="muted">' + esc(S.rc.at || '') + ' 時点 <button class="btn ghost rc-mini" data-act="rc-reload">🔄 最新にする</button></span>';
   }
 
@@ -2078,21 +2079,52 @@
     return head + list.map(rcCardHtml).join('');
   }
 
+  function rcKey(p) { return p.row + '|' + p.name; }
+  /** 未保存の変更 { field: { value, expected } } */
+  function rcDraft(p) { return (S.rc.draft || {})[rcKey(p)] || null; }
+  function rcDirtyCount() { var d = S.rc.draft || {}; return Object.keys(d).filter(function (k) { return d[k] && Object.keys(d[k]).length; }).length; }
+  /** 変更を反映した表示用の値 */
+  function rcView(p) {
+    var v = {}, k;
+    for (k in p) v[k] = p[k];
+    var d = rcDraft(p);
+    if (d) for (k in d) { if (k === 'num') v.numText = d.num.value; else v[k] = d[k].value; }
+    return v;
+  }
+  function rcSetDraft(p, field, value) {
+    S.rc.draft = S.rc.draft || {};
+    var key = rcKey(p);
+    var d = S.rc.draft[key] = S.rc.draft[key] || {};
+    var orig = d[field] ? d[field].expected : (field === 'num' ? (p.numText || '') : !!p[field]);
+    if (value === orig) delete d[field];
+    else d[field] = { value: value, expected: orig };
+    if (!Object.keys(d).length) delete S.rc.draft[key];
+  }
+
+  function rcFootHtml(p) {
+    var d = rcDraft(p), n = d ? Object.keys(d).length : 0;
+    var saving = S.rc.saving && S.rc.saving[rcKey(p)];
+    if (saving) return '<span class="rc-state">保存中…</span><span class="sp"></span><button class="btn primary rc-save" disabled>💾 保存中…</button>';
+    if (!n) return '<span class="small muted">変更はありません</span><span class="sp"></span><button class="btn rc-save" disabled>💾 保存</button>';
+    return '<span class="rc-state warn">⚠️ 未保存の変更 ' + n + '件</span><button class="btn ghost rc-mini" data-act="rc-cancel" data-row="' + p.row + '" data-name="' + esc(p.name) + '">取り消す</button>' +
+      '<span class="sp"></span><button class="btn primary rc-save" data-act="rc-save" data-row="' + p.row + '" data-name="' + esc(p.name) + '">💾 この選手を保存</button>';
+  }
+
   function rcCardHtml(p) {
-    var key = p.row + '|' + p.name;
-    var pend = S.rc.pending[key] || {};
+    var v = rcView(p), d = rcDraft(p) || {};
+    var saving = S.rc.saving && S.rc.saving[rcKey(p)];
     var tags = (p.seed ? '<span class="badge star">★シード</span>' : '') + (p.league ? '<span class="badge none">リーグ' + esc(p.league) + '</span>' : '');
     var btns = RC_FIELDS.map(function (f) {
-      var on = !!p[f.k];
-      return '<button class="rc-chk' + (on ? ' on' : '') + (f.k === 'withdrawn' && on ? ' rcwd' : '') + (pend[f.k] ? ' pend' : '') + '" data-act="rc-toggle" data-row="' + p.row + '" data-name="' + esc(p.name) + '" data-f="' + f.k + '"' + (pend[f.k] ? ' disabled' : '') + '>' +
+      var on = !!v[f.k];
+      return '<button class="rc-chk' + (on ? ' on' : '') + (f.k === 'withdrawn' && on ? ' rcwd' : '') + (d[f.k] ? ' chg' : '') + '" data-act="rc-toggle" data-row="' + p.row + '" data-name="' + esc(p.name) + '" data-f="' + f.k + '"' + (saving ? ' disabled' : '') + '>' +
         '<span class="box">' + (on ? '✓' : '') + '</span>' + f.label + '</button>';
     }).join('');
-    return '<div class="rc-card' + (p.attend ? ' ok' : '') + '" id="rc-' + p.row + '">' +
+    return '<div class="rc-card' + (v.attend ? ' ok' : '') + (Object.keys(d).length ? ' dirty' : '') + '" id="rc-' + p.row + '">' +
       '<div class="rc-name"><span class="nm">' + (p.kana ? '<ruby>' + esc(p.name) + '<rt>' + esc(p.kana) + '</rt></ruby>' : esc(p.name)) + '</span>' + (p.team ? '<span class="tm">' + esc(p.team) + '</span>' : '') + tags + '<span class="sp"></span><span class="small muted">行' + p.row + '</span></div>' +
-      '<div class="rc-btns">' + btns + '</div>' + rcFeeHtml(p) +
-      '<div class="rc-num"><label>くじ番号</label><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" data-num="1" class="rc-numin" id="rcn-' + p.row + '" data-row="' + p.row + '" data-name="' + esc(p.name) + '" value="' + esc(p.numText || '') + '" autocomplete="off"' + (pend.num ? ' disabled' : '') + '>' +
-      '<button class="btn primary rc-mini" data-act="rc-num" data-row="' + p.row + '" data-name="' + esc(p.name) + '"' + (pend.num ? ' disabled' : '') + '>' + (pend.num ? '保存中…' : '番号を保存') + '</button>' +
-      '<span class="small muted rc-numcur">' + (p.numText ? '現在: <b>' + esc(p.numText) + '</b>' : '未記入') + '</span></div></div>';
+      '<div class="rc-btns">' + btns + '</div>' + rcFeeHtml(v) +
+      '<div class="rc-num"><label>くじ番号</label><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" data-num="1" class="rc-numin' + (d.num ? ' chg' : '') + '" id="rcn-' + p.row + '" data-row="' + p.row + '" data-name="' + esc(p.name) + '" value="' + esc(v.numText || '') + '" autocomplete="off"' + (saving ? ' disabled' : '') + '>' +
+      '<span class="small muted">' + (p.numText ? '保存済み: <b>' + esc(p.numText) + '</b>' : '未記入') + '</span></div>' +
+      '<div class="rc-foot" id="rcf-' + p.row + '">' + rcFootHtml(p) + '</div></div>';
   }
 
   /** 支払い合計（参加確認で参加費、打ち納め参加で追加料金） */
@@ -2135,56 +2167,76 @@
     return np;
   }
 
-  function rcSend(p, field, value, expected, extra) {
-    var key = p.row + '|' + p.name;
-    S.rc.pending[key] = S.rc.pending[key] || {};
-    S.rc.pending[key][field] = true;
-    rcRedraw(p);
-    var q = { row: p.row, name: p.name, field: field, value: value, expected: expected };
-    if (extra) for (var k in extra) q[k] = extra[k];
-    return callWithRetry('adminReceptionSet', [S.tid, S.adminPw, q, clientMeta()]).then(function (r) {
-      delete S.rc.pending[key][field];
-      if (r.moved) {
-        toast(r.message);
-        S.rc.players = r.players;
-        document.getElementById('rlist').innerHTML = rcListHtml();
-        return;
-      }
-      if (r.needConfirm) {
-        rcRedraw(p);
-        return modal({ title: 'くじ番号を変更しますか？', icon: '⚠️', html: '<p>' + esc(r.message) + '</p>',
-          buttons: [{ label: 'やめる', value: false, cls: 'ghost' }, { label: '変更する', value: true, cls: 'danger' }] }).then(function (ok) {
-          if (ok) return rcSend(p, field, value, expected, { confirmLeague: true });
-          var inp = document.getElementById('rcn-' + p.row); if (inp) inp.value = p.numText || '';
-        });
-      }
-      var np = rcReplace(r.player);
-      rcRedraw(np);
-      if (r.conflict) {
-        alertBox('他のPCで先に変更されました', '<p>「' + esc(np.name) + '」さんの情報は、別のPCで変更されていました。<b>最新の状態</b>を表示しています。必要なら、もう一度操作してください。</p>', '🔄');
-        return;
-      }
-      var lbl = field === 'num' ? 'くじ番号' : RC_FIELDS.filter(function (f) { return f.k === field; })[0].label;
-      toast(np.name + ' さん: ' + lbl + (field === 'num' ? (np.numText ? ' ' + np.numText + ' を保存' : 'を消去') : (np[field] ? ' ✓' : ' を外しました')));
-    }).catch(function (e) {
-      delete S.rc.pending[key][field];
-      rcRedraw(p);
-      if (field === 'num') { var inp = document.getElementById('rcn-' + p.row); if (inp) inp.value = value; }
-      showError(e);
+  /** くじ番号の入力（画面の中だけ。保存は「この選手を保存」） */
+  function rcNumInput(t) {
+    var p = rcFind(Number(t.getAttribute('data-row')), t.getAttribute('data-name'));
+    if (!p) return;
+    rcSetDraft(p, 'num', toDigits(t.value, 3));
+    var d = rcDraft(p) || {};
+    t.classList.toggle('chg', !!d.num);
+    var card = document.getElementById('rc-' + p.row);
+    if (card) card.classList.toggle('dirty', Object.keys(d).length > 0);
+    var f = document.getElementById('rcf-' + p.row);
+    if (f) f.innerHTML = rcFootHtml(p);
+    var sm = document.getElementById('rsum');
+    if (sm) sm.innerHTML = rcSummaryHtml();
+  }
+
+  /** 変更内容を確認してから保存 */
+  function rcSave(p) {
+    var d = rcDraft(p);
+    if (!d || !Object.keys(d).length) { toast('変更はありません'); return; }
+    var v = rcView(p);
+    if (d.num && d.num.value) {
+      var dup = S.rc.players.filter(function (o) { return o.row !== p.row && String(o.num || '') === d.num.value; })[0];
+      if (dup) { alertBox('番号が重複しています', '<p>くじ番号 <b>' + esc(d.num.value) + '</b> は「' + esc(dup.name) + '」さんが使っています。</p>', '⚠️'); return; }
+    }
+    var rows = RC_FIELDS.filter(function (f) { return d[f.k]; }).map(function (f) {
+      var on = d[f.k].value;
+      return '<tr><td>' + f.label + '</td><td class="muted">' + (d[f.k].expected ? '✓ あり' : '－ なし') + '</td><td>→</td><td><b class="' + (on ? 'rc-on' : 'rc-off') + '">' + (on ? '✓ あり' : '－ なし') + '</b></td></tr>';
+    });
+    if (d.num) rows.push('<tr><td>くじ番号</td><td class="muted">' + esc(d.num.expected || '（空欄）') + '</td><td>→</td><td><b>' + esc(d.num.value || '（空欄）') + '</b></td></tr>');
+    var leagueWarn = d.num && p.league;
+    var html = '<p style="font-size:18px;margin:0 0 4px"><b>' + esc(p.name) + '</b>' + (p.kana ? ' <span class="small muted">（' + esc(p.kana) + '）</span>' : '') + '</p>' +
+      (p.team ? '<p class="small muted" style="margin:0 0 10px">' + esc(p.team) + '</p>' : '') +
+      '<table class="rc-diff"><tbody>' + rows.join('') + '</tbody></table>' + rcFeeHtml(v) +
+      (leagueWarn ? '<div class="notice warn" style="margin-top:10px">⚠️ この選手は既にリーグ' + esc(p.league) + 'に入っています。くじ番号を変えるとリーグ戦の表示と合わなくなります。</div>' : '') +
+      '<p class="small muted" style="margin:10px 0 0">この内容でスプレッドシートに保存しますか？</p>';
+    modal({ title: '変更内容の確認', icon: '📋', html: html,
+      buttons: [{ label: 'やめる', value: false, cls: 'ghost' }, { label: '保存する', value: true, cls: leagueWarn ? 'danger' : 'accent' }] }).then(function (ok) {
+      if (ok) rcSend(p, d, !!leagueWarn);
     });
   }
 
-  function rcSaveNum(row, name) {
-    var p = rcFind(row, name);
-    var inp = document.getElementById('rcn-' + row);
-    if (!p || !inp) return;
-    var v = toDigits(inp.value.trim(), 3); // 全角→半角、数字以外は除く
-    inp.value = v;
-    if (v === (p.numText || '')) { toast('変更はありません'); return; }
-    if (v && !/^\d+$/.test(v)) { alertBox('くじ番号', '<p>くじ番号は数字で入力してください。</p>'); return; }
-    var dup = v && S.rc.players.filter(function (o) { return o.row !== p.row && String(o.num || '') === v; })[0];
-    if (dup) { alertBox('番号が重複しています', '<p>くじ番号 <b>' + esc(v) + '</b> は「' + esc(dup.name) + '」さんが使っています。</p>', '⚠️'); return; }
-    rcSend(p, 'num', v, p.numText || '');
+  function rcSend(p, d, confirmLeague) {
+    var key = rcKey(p);
+    S.rc.saving = S.rc.saving || {};
+    S.rc.saving[key] = true;
+    rcRedraw(p);
+    var q = { row: p.row, name: p.name, changes: d, confirmLeague: confirmLeague };
+    return callWithRetry('adminReceptionSave', [S.tid, S.adminPw, q, clientMeta()]).then(function (r) {
+      delete S.rc.saving[key];
+      if (r.moved) {
+        delete S.rc.draft[key];
+        S.rc.players = r.players;
+        document.getElementById('rlist').innerHTML = rcListHtml();
+        document.getElementById('rsum').innerHTML = rcSummaryHtml();
+        return alertBox('選手の位置が変わっていました', '<p>' + esc(r.message) + '</p>', '🔄');
+      }
+      var np = rcReplace(r.player);
+      if (r.conflict) {
+        delete S.rc.draft[key];
+        rcRedraw(np);
+        return alertBox('他のPCで先に変更されました', '<p>「' + esc(np.name) + '」さんの <b>' + esc(r.fields.join('・')) + '</b> は、別のPCで先に変更されていたため、<b>保存しませんでした</b>。</p><p>最新の状態を表示しています。内容を確かめて、必要ならもう一度チェックして保存してください。</p>', '🔄');
+      }
+      delete S.rc.draft[key];
+      rcRedraw(np);
+      toast(np.name + ' さんの受付内容を保存しました');
+    }).catch(function (e) {
+      delete S.rc.saving[key];
+      rcRedraw(p); // 変更は残したまま
+      showError(e);
+    });
   }
 
   function renderMail() {
@@ -2435,6 +2487,16 @@
         adminLogin();
         break;
       case 'back': {
+        if (S.view === 'reception' && S.rc && rcDirtyCount() && !el.hasAttribute('data-force')) {
+          var bel = el;
+          modal({ title: '保存していない変更があります', icon: '⚠️', html: '<p>' + rcDirtyCount() + '名分の変更が保存されていません。このまま戻ると変更は消えます。</p>',
+            buttons: [{ label: '受付に残る', value: false, cls: 'ghost' }, { label: '保存せずに戻る', value: true, cls: 'danger' }] }).then(function (ok) {
+            if (!ok) return;
+            S.rc.draft = {};
+            bel.setAttribute('data-force', '1'); bel.click();
+          });
+          break;
+        }
         var to = el.getAttribute('data-to');
         var p = {};
         try { p = JSON.parse(el.getAttribute('data-p') || '{}'); } catch (e) { p = {}; }
@@ -2711,13 +2773,23 @@
       case 'rc-toggle': {
         var rp = rcFind(Number(el.getAttribute('data-row')), el.getAttribute('data-name'));
         var rf = el.getAttribute('data-f');
-        if (!rp || (S.rc.pending[rp.row + '|' + rp.name] || {})[rf]) break;
-        rcSend(rp, rf, !rp[rf], !!rp[rf]);
+        if (!rp || (S.rc.saving && S.rc.saving[rcKey(rp)])) break;
+        var inpN = document.getElementById('rcn-' + rp.row); // 入力途中の番号を残す
+        if (inpN) rcSetDraft(rp, 'num', toDigits(inpN.value, 3));
+        rcSetDraft(rp, rf, !rcView(rp)[rf]);
+        rcRedraw(rp);
         break;
       }
-      case 'rc-num':
-        rcSaveNum(Number(el.getAttribute('data-row')), el.getAttribute('data-name'));
+      case 'rc-save': {
+        var sp = rcFind(Number(el.getAttribute('data-row')), el.getAttribute('data-name'));
+        if (sp) rcSave(sp);
         break;
+      }
+      case 'rc-cancel': {
+        var cp = rcFind(Number(el.getAttribute('data-row')), el.getAttribute('data-name'));
+        if (cp) { delete S.rc.draft[rcKey(cp)]; rcRedraw(cp); toast('変更を取り消しました'); }
+        break;
+      }
       case 'mail-open':
         S.mail = null;
         go('mail', {});
@@ -2834,6 +2906,10 @@
         return;
       }
     }
+    if (t.classList && t.classList.contains('rc-numin') && S.rc) {
+      if (!ev.isComposing) { normalizeNumInput(t); rcNumInput(t); }
+      return;
+    }
     if (t.id === 'rsearch' && S.rc) {
       S.rc.q = t.value;
       document.getElementById('rlist').innerHTML = rcListHtml();
@@ -2878,7 +2954,11 @@
     var t = ev.target;
     if (!t.hasAttribute) return;
     if (t.hasAttribute('data-set') && S.entry) normalizeScoreInput(t);
-    else if (t.hasAttribute('data-num')) { normalizeNumInput(t); if (t.closest('#adm-form')) updatePreview(); }
+    else if (t.hasAttribute('data-num')) {
+      normalizeNumInput(t);
+      if (t.classList.contains('rc-numin') && S.rc && S.view === 'reception') rcNumInput(t);
+      if (t.closest('#adm-form')) updatePreview();
+    }
   };
   document.addEventListener('compositionend', onFix);
   document.addEventListener('change', onFix);
@@ -2888,7 +2968,8 @@
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229 && ev.target.classList && ev.target.classList.contains('rc-numin')) {
       ev.preventDefault();
-      rcSaveNum(Number(ev.target.getAttribute('data-row')), ev.target.getAttribute('data-name'));
+      var ep = rcFind(Number(ev.target.getAttribute('data-row')), ev.target.getAttribute('data-name'));
+      if (ep) { rcNumInput(ev.target); rcSave(ep); }
       return;
     }
     if (ev.key !== 'Enter' || ev.isComposing || ev.keyCode === 229 || !ev.target.hasAttribute || !ev.target.hasAttribute('data-set')) return;
@@ -2982,18 +3063,11 @@
       // 他のPCの変更を取り込む（くじ番号の入力中・保存中は待つ）
       var ae = document.activeElement;
       if (ae && ae.classList && ae.classList.contains('rc-numin')) return;
-      // 番号を入力したまま保存していない欄があれば待つ
-      var unsaved = Array.prototype.some.call(document.querySelectorAll('.rc-numin'), function (x) {
-        var pp = rcFind(Number(x.getAttribute('data-row')), x.getAttribute('data-name'));
-        return pp && x.value.trim() !== (pp.numText || '');
-      });
-      if (unsaved) return;
       rcLoad(true).then(function () {
         if (S.view !== 'reception' || S.modalOpen) return;
         var a2 = document.activeElement;
         if (a2 && a2.classList && a2.classList.contains('rc-numin')) return;
-        var busyNow = Object.keys(S.rc.pending).some(function (k) { return Object.keys(S.rc.pending[k]).length; });
-        if (busyNow) return;
+        if (S.rc.saving && Object.keys(S.rc.saving).length) return; // 保存中は待つ（未保存の変更は描き直しても残る）
         keepScroll(function () {
           document.getElementById('rlist').innerHTML = rcListHtml();
           document.getElementById('rsum').innerHTML = rcSummaryHtml();
