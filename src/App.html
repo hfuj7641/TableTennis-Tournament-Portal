@@ -1702,7 +1702,7 @@
       }).join('') + '</div>' +
       '<p class="small" style="margin:8px 0 0">現在: <b>' + esc(cst) + '</b> … ' + esc(stDesc[cst]) + '</p></div>';
     html += '<div class="section-title">📊 リーグ戦の全体順位</div><div class="card">' +
-      '<p class="small muted" style="margin-top:0">全リーグの選手を、リーグ戦の成績で1つの順位にします（勝利数 → 獲得ゲーム数 → 総得失点 → 獲得得点）。ボタンを押した時点の結果で計算します。</p>' +
+      '<p class="small muted" style="margin-top:0">全リーグの選手を、リーグ戦の成績で1つの順位にします（勝率 → 獲得ゲーム数 → 総得失点 → 獲得得点。リーグの人数が違っても公平になるよう勝率で比べます）。ボタンを押した時点の結果で計算します。</p>' +
       '<div class="row-actions"><button class="btn" data-act="lo-show">📊 全体順位 TOP10 を表示</button></div>' + loHtml() + '</div>';
     html += '<div class="section-title">👑 女性No.1・中高生No.1決定戦</div><div class="card">' +
       '<p class="small muted" style="margin-top:0">ボタンを押すと、その時点の成績でランク付けして TOP10 を表示します（①上位トーナメントで勝ち残った選手 ②下位トーナメントで勝ち残った選手 ③同じ場合はリーグ戦の勝利数 → 獲得ゲーム数 → 総得失点 → 獲得得点）。中高生は「学年」が中学生・高校生の選手です。<b>2名にチェック</b>して試合を作成すると、選手用のトーナメントの画面に表示され、トーナメントと同じように結果を入力できます（台は割り当てません）。</p>' +
@@ -1883,12 +1883,13 @@
     if (!d.list.length) return html + '<p class="small muted">リーグ戦がまだ作成されていません。</p></div>';
     if (d.done < d.all) html += '<p class="small" style="margin:0 0 8px;color:#b7791f">⚠️ まだ終わっていない試合があります（途中経過の順位です）。</p>';
     var rows = d.showAll ? d.list : d.list.slice(0, 10);
-    html += '<div class="table-wrap" style="box-shadow:none;border:1px solid var(--line)"><table class="sp-rank"><thead><tr><th>順位</th><th class="name">選手</th><th>リーグ<br>(順位)</th><th>勝敗</th><th>獲得<br>ゲーム</th><th>得失点</th><th>獲得点</th></tr></thead><tbody>' +
+    html += '<div class="table-wrap" style="box-shadow:none;border:1px solid var(--line)"><table class="sp-rank"><thead><tr><th>順位</th><th class="name">選手</th><th>リーグ<br>(順位)</th><th>勝敗</th><th>勝率</th><th>獲得<br>ゲーム</th><th>得失点</th><th>獲得点</th></tr></thead><tbody>' +
       rows.map(function (e) {
         return '<tr><td class="rank">' + e.rank + '</td>' +
           '<td class="name"><div class="nc"><span class="num">' + e.num + '</span><span class="nt"><span class="nm">' + esc(e.name) + '</span>' + (e.team ? '<span class="tm">' + esc(e.team) + '</span>' : '') + '</span></div></td>' +
           '<td>' + e.league + '<span class="small muted">（' + e.leagueRank + '位）</span></td>' +
           '<td>' + e.wins + '勝' + e.losses + '敗' + (e.played < e.total ? '<br><span class="small muted">残' + (e.total - e.played) + '</span>' : '') + '</td>' +
+          '<td>' + (e.played ? e.rate.toFixed(3).replace(/^0/, '') : '-') + '</td>' +
           '<td>' + e.setsWon + '-' + e.setsLost + '</td><td>' + (e.ptsDiff > 0 ? '+' : '') + e.ptsDiff + '</td><td>' + e.ptsWon + '</td></tr>';
       }).join('') + '</tbody></table></div>';
     if (d.list.length > 10) html += '<div class="row-actions"><button class="btn ghost" data-act="lo-all">' + (d.showAll ? 'TOP10 だけ表示' : '全員（' + d.list.length + '名）を表示') + '</button></div>';

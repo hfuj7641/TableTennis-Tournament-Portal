@@ -328,7 +328,8 @@ function apiSaveSMatch(tid, p) {
 
 /**
  * 全リーグの選手を、リーグ戦の成績で1つの順位にする。
- * 順位: 勝利数 → 獲得ゲーム（セット）数 → 総得失点（得点−失点）→ 獲得得点（No.1決定戦の③と同じ）
+ * 順位: 勝率 → 獲得ゲーム（セット）数 → 総得失点（得点−失点）→ 獲得得点
+ * （リーグの人数が違っても公平になるよう、勝利数ではなく勝率で比べる。試合をしていない選手は勝率0）
  */
 function leagueOverall_() {
   const players = readPlayers_();
@@ -341,11 +342,12 @@ function leagueOverall_() {
         num: s.num, name: s.name, team: s.team, league: no, leagueRank: s.rank,
         played: s.played, total: L.players.length - 1, wins: s.wins, losses: s.losses,
         setsWon: s.setsWon, setsLost: s.setsLost, ptsWon: s.ptsWon, ptsLost: s.ptsLost, ptsDiff: s.ptsWon - s.ptsLost,
+        rate: s.played ? s.wins / s.played : 0,
       });
     });
   });
   const cmp = function (x, y) {
-    return (y.wins - x.wins) || (y.setsWon - x.setsWon) || (y.ptsDiff - x.ptsDiff) || (y.ptsWon - x.ptsWon);
+    return (y.rate - x.rate) || (y.setsWon - x.setsWon) || (y.ptsDiff - x.ptsDiff) || (y.ptsWon - x.ptsWon);
   };
   list.sort(function (x, y) { return cmp(x, y) || (x.num - y.num); });
   list.forEach(function (e, i) { e.rank = i > 0 && cmp(list[i - 1], e) === 0 ? list[i - 1].rank : i + 1; });
